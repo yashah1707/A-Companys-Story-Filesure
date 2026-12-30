@@ -4,6 +4,7 @@
 //
 // A problem has: kind, group ("story" or "cleanup"), title, wrong, says, did, sure,
 // short (the warning shown beside the event), ids (filings) and fys (financial years).
+// A note also has a full `text` and, if it belongs to one year, a `short` version for the timeline.
 
 import {
   readDate, dateText, readYear, yearText, yearOfDate, money, profitText, salesChange,
@@ -107,9 +108,9 @@ export function sortByDate({ filings, started }) {
   }
   if (only(sorted, 'Accounts').some((filing) => filing.fy === firstFy)) {
     if (firstYearLength === 'part') {
-      notes.push({ kind: 'first-year', fy: firstFy, text: `The ${yearText(firstFy)} accounts cover only part of a year, because the incorporation record is dated ${dateText(started)}.` });
+      notes.push({ kind: 'first-year', fy: firstFy, short: 'These accounts cover only part of a year.', text: `The ${yearText(firstFy)} accounts cover only part of a year, because the incorporation record is dated ${dateText(started)}.` });
     } else if (firstYearLength === 'long') {
-      notes.push({ kind: 'first-year', fy: firstFy, text: `The ${yearText(firstFy)} accounts may cover more than 12 months, because the incorporation record is dated ${dateText(started)}.` });
+      notes.push({ kind: 'first-year', fy: firstFy, short: 'These accounts may cover more than 12 months.', text: `The ${yearText(firstFy)} accounts may cover more than 12 months, because the incorporation record is dated ${dateText(started)}.` });
     }
   }
   const endOfFile = sorted.at(-1)?.filed ?? null;
@@ -337,7 +338,7 @@ function yearsWithout(form, { filings, skipped, firstFy, endOfFile }) {
 }
 
 const notDueNote = (what) => (fy) => ({
-  kind: 'not-yet-due', fy, text: `The ${yearText(fy)} ${what} not in this file, but may not have been due yet when the file ends.`,
+  kind: 'not-yet-due', fy, short: `The ${what} not in this file, but may not have been due yet.`, text: `The ${yearText(fy)} ${what} not in this file, but may not have been due yet when the file ends.`,
 });
 
 export function findMissingAccounts(state) {
@@ -440,6 +441,9 @@ const EXTENSIONS = {
   2020: { by: 'two months', meeting: '2021-11-30', Accounts: '2021-12-30', 'Annual return': '2022-01-29' },
 };
 
+const lateShort = (filing) => (EXTENSIONS[filing.fy]
+  ? 'Filed later than usual, but that year’s deadline was extended.' : 'Filed after the usual last date.');
+
 function lateText(filing, usual) {
   const what = `The ${yearText(filing.fy)} ${filing.form === 'Accounts' ? 'accounts were' : 'annual return was'} filed on ${dateText(filing.filed)}`;
   const extension = EXTENSIONS[filing.fy];
@@ -461,7 +465,7 @@ export function checkFilingDates({ filings, firstFy }) {
     seen.add(key);
     const usual = usualLastDate(filing.form, filing.fy, firstFy);
     if (filing.fy === firstFy || filing.filed <= usual) continue;
-    notes.push({ kind: 'filed-late', fy: filing.fy, id: filing.id, text: lateText(filing, usual) });
+    notes.push({ kind: 'filed-late', fy: filing.fy, id: filing.id, short: lateShort(filing), text: lateText(filing, usual) });
   }
   return { notes };
 }

@@ -2,3 +2,5 @@
 brief/
 # The downloaded copy; the page uses data/filings.json
 /filings.json
+# Local tool settings
+.claude/

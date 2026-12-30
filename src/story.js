@@ -43,6 +43,19 @@ function storySentence(cleaned) {
   return `Sales ${verb} from ${from} to ${to}${ending}.`;
 }
 
+/** The plain sentence above the chart. */
+function chartSentence({ accounts, missingAccounts }) {
+  if (!accounts.length) return 'There are no accounts in this file that we can use, so there is nothing to draw.';
+  const best = accounts.reduce((a, b) => (b.revenue > a.revenue ? b : a));
+  const losses = accounts.filter((account) => account.profit < 0).map((account) => yearText(account.fy));
+  const parts = [`Sales were highest in ${yearText(best.fy)}, at ${money(best.revenue)}.`];
+  if (losses.length > 5) parts.push(`The company made a loss in ${losses.length} years.`);
+  else if (losses.length) parts.push(`The company made a loss in ${listText(losses)}.`);
+  if (missingAccounts.length > 5) parts.push(`${missingAccounts.length} years have no accounts, so they are gaps.`);
+  else if (missingAccounts.length) parts.push(`There are no accounts for ${listText(missingAccounts.map(yearText))}, so we left a gap.`);
+  return parts.join(' ');
+}
+
 function currentDirectors({ filings }) {
   let directors = [];
   let asOf = null;
@@ -106,7 +119,7 @@ function toEvent(filing, cleaned) {
     filedText: `Filed on ${dateText(filing.filed)}${dateFix ? ` (written as ${dateFix.from} in the file)` : ''}`,
     corrected: Boolean(filing.corrected),
     warnings: cleaned.problems.filter((problem) => problem.short && problem.ids.includes(filing.id)).map((problem) => problem.short),
-    notes: cleaned.notes.filter((note) => note.fy === filing.fy && sources.some((item) => item.id === note.id)).map((note) => note.text),
+    notes: cleaned.notes.filter((note) => note.fy === filing.fy && sources.some((item) => item.id === note.id)).map((note) => note.short),
     originals: sources.map((item) => item.raw),
   };
 }
@@ -168,6 +181,8 @@ function buildYears(cleaned) {
     else if (unreadable.includes(fy)) status = 'unreadable';
     else if (missingAccounts.includes(fy)) status = 'missing';
 
+    const forYear = cleaned.problems.filter((problem) => problem.short && !problem.ids.length && problem.fys.includes(fy));
+    const quiet = (problem) => problem.kind === 'missing-returns'; // common, so shown as a plain note
     const events = placed.filter((item) => item.fy === fy).map((item) => toEvent(item.filing, cleaned));
     years.push({
       fy,
@@ -175,8 +190,8 @@ function buildYears(cleaned) {
       status,
       headline: yearHeadline(cleaned, fy, status, events),
       events,
-      warnings: cleaned.problems.filter((problem) => problem.short && !problem.ids.length && problem.fys.includes(fy)).map((problem) => problem.short),
-      notes: cleaned.notes.filter((note) => note.fy === fy && !note.id).map((note) => note.text),
+      warnings: forYear.filter((problem) => !quiet(problem)).map((problem) => problem.short),
+      notes: [...forYear.filter(quiet).map((problem) => problem.short), ...cleaned.notes.filter((note) => note.fy === fy && !note.id).map((note) => note.short)],
       accounts: account ? accountsView(account, cleaned) : null,
       asFiled: asFiledSets(cleaned, fy),
     });
@@ -193,7 +208,7 @@ function accountsView(account, cleaned) {
     margin,
     marginText: margin === null ? 'not possible without sales' : marginText(margin),
     corrected: Boolean(account.corrected),
-    revised: account.replaced.length > 0,
+    sets: account.replaced.length + 1,
     partYear: isOddYear(cleaned, account.fy) && cleaned.firstYearLength === 'part',
     asFiled: account.asFiled,
   };
@@ -223,6 +238,7 @@ export function buildStory(cleaned) {
     company: cleaned.company,
     sentence: storySentence(cleaned),
     facts: keyFacts(cleaned),
+    chartSentence: chartSentence(cleaned),
     counts: { records: cleaned.recordCount, used: cleaned.filings.length, problems: cleaned.problems.length, skipped: cleaned.skipped.length },
     years,
     boxes: {
