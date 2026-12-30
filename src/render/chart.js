@@ -1,7 +1,7 @@
 // Revenue as stacks of boxes, profit and loss below, and the same numbers as a table.
 import { el, svg, section, more } from './dom.js';
 import { flag } from './timeline.js';
-import { chartLayout, setsFor } from '../layout.js';
+import { chartLayout, chartMoney, setsFor, viewNote, yearToSelect, LINE } from '../layout.js';
 import { lakhText, money, profitText } from '../format.js';
 
 const profitCell = (profit) => (profit < 0 ? `Loss ${lakhText(-profit)}` : lakhText(profit));
@@ -55,15 +55,16 @@ function drawStack({ x, width, height }, floor, boxHeight) {
   return parts;
 }
 
-function drawStackLabel(stack, layout) {
-  const middle = stack.x + stack.width / 2;
-  const top = layout.floor - stack.height;
-  const value = layout.revenueUnit.text(stack.revenue);
-  if (stack.upright) return stack.width >= 11 && upright(`${stack.id}: ${value}`, middle, top - 6);
-  if (stack.id) return [words(value, middle, top - 20, { class: 'value' }), words(stack.id, middle, top - 6)];
-  const label = words(value, middle, top - 6, { class: 'value' });
-  if (!stack.corrected) return label;
-  return [label, layout.narrow ? upright('Corrected', middle, top - 22, 'fixed') : words('Corrected', middle, top - 22, { class: 'fixed' })];
+function drawStackLabel({ x, width, height, label }, layout) {
+  const middle = x + width / 2;
+  const bottom = layout.floor - height - 6;
+  const { lines, sideways, marked } = label;
+  const isMark = (i) => marked && (layout.view === 'filed' || lines[i] === 'Corrected');
+  return [
+    lines.map((line, i) => words(line, middle, bottom - (lines.length - 1 - i) * LINE, { class: isMark(i) ? 'fixed' : 'value' })),
+    // A stack too thin for sideways text leaves its label out. The panel below lists every amount.
+    sideways && width >= 11 && upright(sideways, middle, bottom - lines.length * LINE, marked ? 'fixed' : 'value'),
+  ];
 }
 
 const GAP_WORDS = { missing: ['No accounts', 'in file'], unreadable: ['Accounts', 'not usable'], none: ['No accounts', 'yet'] };
@@ -81,16 +82,15 @@ function drawGap(column, layout) {
   ];
 }
 
-function drawProfit(stack, layout) {
-  const { x, width, profit, profitHeight, upright: thin } = stack;
+function drawProfit({ x, width, profit, profitHeight, thin }, layout) {
   const loss = profit < 0;
-  const middle = x + width / 2;
-  const tall = Math.abs(profitHeight);
   const end = layout.zero - profitHeight;
-  const value = layout.profitUnit.text(profit);
-  const bar = svg('rect', { class: loss ? 'loss-bar' : 'profit-bar', x, y: loss ? layout.zero : end, width, height: tall });
+  const bar = svg('rect', { class: loss ? 'loss-bar' : 'profit-bar', x, y: loss ? layout.zero : end, width, height: Math.abs(profitHeight) });
   if (thin) return [bar]; // the exact amounts are in the panel below the chart
-  return [bar, words(value, middle, loss ? end + 14 : end - 6, { class: 'value' }), loss && words('loss', middle, end + 28)];
+  const amount = chartMoney(profit);
+  const lines = [...(layout.oneLine && width > 60 ? [amount.join(' ')] : amount), ...(loss ? ['loss'] : [])];
+  const first = loss ? end + 14 : end - 6 - (lines.length - 1) * LINE;
+  return [bar, ...lines.map((line, i) => words(line, x + width / 2, first + i * LINE, { class: 'value' }))];
 }
 
 /** left: how far the chart is scrolled, so the titles stay in sight. */
@@ -100,8 +100,8 @@ function draw(layout, stacks, selected, left) {
   const lines = `M0 ${layout.floor + 0.5}h${layout.width}M0 ${layout.zero + 0.5}h${layout.width}`;
   return [
     svg('rect', { class: 'chosen', x: chosen.x, y: 26, width: layout.column, height: layout.height - 26, rx: 6 }),
-    words(`Revenue, ${layout.revenueUnit.name}`, left, 14, { 'text-anchor': 'start', class: 'title' }),
-    words(`Profit or loss, ${layout.profitUnit.name} (own scale)`, left, layout.profitTitle, { 'text-anchor': 'start', class: 'title' }),
+    words('Revenue', left, 14, { 'text-anchor': 'start', class: 'title' }),
+    words('Profit or loss (drawn on its own scale)', left, layout.profitTitle, { 'text-anchor': 'start', class: 'title' }),
     empty.flatMap((column) => drawGap(column, layout)),
     stacks.flatMap((stack) => [drawStack(stack, layout.floor, layout.boxHeight), drawStackLabel(stack, layout), drawProfit(stack, layout)]).flat(),
     svg('path', { class: 'floor', d: lines }),
@@ -131,14 +131,15 @@ function yearPanel(year, view) {
   return [el('h3', {}, year.label, view === 'cleaned' && year.accounts?.corrected && el('span', { class: 'mark' }, 'Corrected')), body, warnings.map(flag)];
 }
 
-const spoken = (year) => `${year.label}: ${year.accounts ? amounts(year.accounts.revenue, year.accounts.profit) : 'no accounts to show'}`;
+/** What a screen reader says for a year. */
+const spoken = (year, view) => {
+  const sets = setsFor(year, view).map((set) => `${view === 'filed' ? `${set.id}, ` : ''}${amounts(set.revenue, set.profit)}`);
+  return `${year.label}: ${sets.join('; ') || 'no accounts to show'}`;
+};
 
 // ---------- The whole chart ----------
 
-const VIEWS = {
-  cleaned: ['Cleaned', 'Copies removed, units matched and revised accounts used.'],
-  filed: ['As filed', 'Exactly as the file gives them, including copies and any wrong units.'],
-};
+const VIEWS = { cleaned: 'Cleaned', filed: 'As filed' };
 const DURATION = 700;
 
 function boxChart(story) {
@@ -192,9 +193,10 @@ function boxChart(story) {
     drawing.setAttribute('width', layout.width);
     drawing.setAttribute('height', layout.height);
     drawing.setAttribute('aria-label', view === 'cleaned' ? `Chart. ${story.sentence}`
-      : 'Chart of revenue and profit exactly as filed, before anything was cleaned.');
+      : `Chart of every set of accounts, before cleaning. ${viewNote(years, view)}`);
     legend.replaceChildren(...(layout.box ? [el('span', { class: 'swatch' }), `1 box = ${money(layout.box)} of revenue`] : ['No sales to draw']));
-    about.textContent = VIEWS[view][1];
+    about.textContent = viewNote(years, view);
+    drawing.classList.toggle('small', layout.narrow);
     moveTo(layout.stacks, animate);
   }
 
@@ -203,6 +205,7 @@ function boxChart(story) {
     const index = years.findIndex((year) => year.fy === fy);
     buttons.forEach((button, i) => {
       button.setAttribute('aria-pressed', i === index);
+      button.setAttribute('aria-label', spoken(years[i], view));
       button.tabIndex = i === index ? 0 : -1;
     });
     back.disabled = index === 0;
@@ -211,12 +214,17 @@ function boxChart(story) {
     if (layout) paint();
   }
 
-  /** Moves the choice by one or more years and keeps it in sight. */
+  /** Moves the choice by one or more years. */
   function move(by, focus) {
     const index = years.findIndex((year) => year.fy === selected) + by;
     if (index < 0 || index >= years.length) return;
     select(years[index].fy);
     if (focus) buttons[index].focus();
+    reveal(index);
+  }
+
+  /** With many years, scrolls the chart so the chosen one is in sight. */
+  function reveal(index) {
     const { x, centre } = layout.columns[index];
     if (x < scroller.scrollLeft || x + layout.column > scroller.scrollLeft + scroller.clientWidth) {
       scroller.scrollLeft = centre - scroller.clientWidth / 2;
@@ -226,7 +234,7 @@ function boxChart(story) {
   // One Tab stop for the chart. The arrow keys move between years.
   const KEYS = { ArrowLeft: -1, ArrowRight: 1 };
   const buttons = years.map((year) => el('button', {
-    type: 'button', 'aria-label': spoken(year),
+    type: 'button',
     onclick: () => select(year.fy),
     onfocus: () => select(year.fy),
     onpointerenter: (event) => { if (event.pointerType === 'mouse') select(year.fy); },
@@ -242,10 +250,15 @@ function boxChart(story) {
   const back = arrow('M15 5l-7 7 7 7', 'Previous year', -1);
   const next = arrow('M9 5l7 7-7 7', 'Next year', 1);
 
-  const choice = ([name, [label]]) => el('label', {},
+  const choice = ([name, label]) => el('label', {},
     el('input', {
       type: 'radio', name: 'view', value: name, checked: name === view,
-      onchange: () => { view = name; update(true); select(selected); },
+      onchange: () => {
+        view = name;
+        update(true);
+        select(yearToSelect(years, view, selected));
+        reveal(years.findIndex((year) => year.fy === selected));
+      },
     }), el('span', {}, label));
 
   select(selected);

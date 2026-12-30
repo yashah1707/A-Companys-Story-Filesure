@@ -1,7 +1,7 @@
 // The chart must tell the truth: heights in proportion, and gaps left as gaps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartLayout, labelUnit } from '../src/layout.js';
+import { chartLayout, chartMoney, viewNote, yearToSelect } from '../src/layout.js';
 import { original, tell, accounts, company } from './helpers.js';
 
 const story = tell(original());
@@ -52,8 +52,57 @@ test('zero sales and one year do not break the layout', () => {
   }
 });
 
-test('chart labels use one unit', () => {
-  assert.equal(labelUnit(112460000).name, '₹ crore');
-  assert.equal(labelUnit(112460000).text(891000), '0.09');
-  assert.equal(labelUnit(10230000).text(-2260000), '22.6');
+test('every amount on the chart carries its own unit', () => {
+  assert.deepEqual(chartMoney(112460000), ['₹11.25', 'crore']);
+  assert.deepEqual(chartMoney(10230000), ['₹1.02', 'crore']);
+  assert.deepEqual(chartMoney(7700000), ['₹77', 'lakh']);
+  assert.deepEqual(chartMoney(-2260000), ['₹22.6', 'lakh']);
+  assert.deepEqual(chartMoney(77000), ['₹0.77', 'lakh']);
+  assert.deepEqual(chartMoney(9999999), ['₹1', 'crore']);
+  assert.deepEqual(chartMoney(0), ['₹0']);
+  for (const view of ['cleaned', 'filed']) {
+    for (const width of [328, 736, 960]) {
+      for (const { label } of chartLayout(story, view, width).stacks) {
+        assert.match([...label.lines, label.sideways].join(' '), /lakh|crore/);
+      }
+    }
+  }
+});
+
+test('phone labels are short enough for their columns', () => {
+  for (const { label } of chartLayout(story, 'cleaned', 328).stacks) {
+    assert.ok(label.lines.every((line) => line.length <= 6), label.lines.join(' '));
+  }
+});
+
+// The same story with the wrong unit moved to another year, and with no wrong unit at all.
+const withUnits = (wrongYear) => tell(company(...['2015-16', '2016-17', '2017-18', '2018-19']
+  .map((year, i) => accounts(year, year === wrongYear ? (100 + i * 20) / 100 : 100 + i * 20))));
+
+test('As filed selects the year whose unit was corrected, whichever it is', () => {
+  assert.equal(yearToSelect(story.years, 'filed', 2024), 2023);
+  assert.equal(yearToSelect(withUnits('2016-17').years, 'filed', 2018), 2016);
+  assert.equal(yearToSelect(withUnits('2017-18').years, 'filed', 2018), 2017);
+});
+
+test('with no corrected unit, or in Cleaned, the selected year is kept', () => {
+  assert.equal(yearToSelect(withUnits(null).years, 'filed', 2016), 2016);
+  assert.equal(yearToSelect(story.years, 'cleaned', 2018), 2018);
+});
+
+test('the corrected year is labelled with the filing’s own words, only in As filed', () => {
+  const label = (from, view, width, fy) => {
+    const found = chartLayout(from, view, width).stacks.find((stack) => stack.fy === fy).label;
+    return [...found.lines, found.sideways].filter(Boolean).join(' ');
+  };
+  for (const width of [328, 736, 960]) assert.equal(label(story, 'filed', width, 2023), 'Filing says 8.91 lakhs');
+  assert.equal(label(withUnits('2016-17'), 'filed', 328, 2016), 'Filing says 1.2 lakhs');
+  assert.match(label(story, 'cleaned', 960, 2023), /Corrected ₹8\.91 crore/);
+  assert.ok(!JSON.stringify(chartLayout(withUnits(null), 'filed', 328)).includes('Filing says'));
+});
+
+test('the note under the switch is true and explains the jump', () => {
+  assert.match(viewNote(story.years, 'filed'), /converted from the unit.*sudden change in 2023-24 is very likely a wrong unit/);
+  assert.doesNotMatch(viewNote(withUnits(null).years, 'filed'), /wrong unit/);
+  assert.doesNotMatch(viewNote(story.years, 'filed'), /exactly/i);
 });

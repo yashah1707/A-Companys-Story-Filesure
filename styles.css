@@ -72,8 +72,9 @@ h1 { margin-top: 0.25rem; font-size: clamp(1.625rem, 1.1rem + 2.6vw, 2.75rem); f
 .scroller { overflow-x: auto; overflow-y: hidden; padding-block: 3px; }
 .canvas { position: relative; margin-inline: auto; }
 .canvas svg { display: block; }
-.canvas text { font-size: 12px; fill: var(--ink); font-variant-numeric: tabular-nums; }
-.canvas .title { font-size: 14px; font-weight: 650; }
+.canvas text { font-size: 12px; fill: var(--ink); }
+.canvas .small text { font-size: 11px; }
+.canvas svg .title { font-size: 14px; font-weight: 650; }
 .canvas .value { font-weight: 650; }
 .canvas .fixed { font-weight: 650; fill: var(--warning-ink); }
 .box { fill: #d8b07c; }

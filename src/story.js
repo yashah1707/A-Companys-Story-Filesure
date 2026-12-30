@@ -215,10 +215,15 @@ function accountsView(account, cleaned) {
 }
 
 /** Every set of accounts for a year exactly as the file gives it, copies included. */
-const asFiledSets = ({ filings, duplicates }, fy) => [...filings, ...duplicates]
+const asFiledSets = ({ filings, duplicates, accounts }, fy) => [...filings, ...duplicates]
   .filter((filing) => filing.form === 'Accounts' && filing.fy === fy)
   .sort((a, b) => a.position - b.position)
-  .map(({ id, asFiled }) => ({ id, ...asFiled }));
+  .map(({ id, asFiled, raw, position }) => ({
+    id,
+    ...asFiled,
+    written: `${raw.revenue} ${raw.unit.trim()}`, // the filing's own words
+    corrected: accounts.some((account) => account.corrected && account.position === position),
+  }));
 
 // ---------- Chart scale ----------
 
