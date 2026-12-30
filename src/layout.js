@@ -28,6 +28,12 @@ const correctedYears = (years) => years.filter((year) => year.accounts?.correcte
 export const yearToSelect = (years, view, selected) =>
   (view === 'filed' ? correctedYears(years).at(-1)?.fy ?? selected : selected);
 
+/** The position to move to, or null at either end of the list. */
+export function nextIndex(index, by, count) {
+  const target = index + by;
+  return target >= 0 && target < count ? target : null;
+}
+
 /** The line under the switch, saying what the reader is looking at. */
 export function viewNote(years, view) {
   if (view === 'cleaned') return 'Copies removed, units matched and revised accounts used.';

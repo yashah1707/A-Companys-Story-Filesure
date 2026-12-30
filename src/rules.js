@@ -15,6 +15,12 @@ import { filingFault, unitSize } from './validate.js';
 /** Only text and numbers make a usable ID. */
 const idText = (raw) => (['string', 'number'].includes(typeof raw?.id) && String(raw.id).trim() ? String(raw.id).trim() : 'no ID');
 const unique = (items) => [...new Set(items)];
+/** Object.groupBy does the same, but phones from before 2024 do not have it. */
+function groupBy(items, keyOf) {
+  const groups = {};
+  for (const item of items) (groups[keyOf(item)] ??= []).push(item);
+  return groups;
+}
 const only = (filings, form) => filings.filter((filing) => filing.form === form);
 
 function skip(raw, reason) {
@@ -175,7 +181,7 @@ function inRupees(filing) {
 
 export function convertUnits({ filings, duplicates }) {
   const accounts = only(filings, 'Accounts');
-  const groups = Object.groupBy(accounts, (filing) => filing.raw.unit.trim().toLowerCase());
+  const groups = groupBy(accounts, (filing) => filing.raw.unit.trim().toLowerCase());
   const problems = [];
   if (new Set(accounts.map((filing) => unitSize(filing.raw.unit))).size > 1) {
     problems.push({
@@ -197,7 +203,7 @@ const isRevised = (filing) => typeof filing.raw.note === 'string' && /revised/i.
 const asWritten = ({ raw }) => `revenue of ${raw.revenue} ${raw.unit} and ${raw.profit < 0 ? 'loss' : 'profit'} of ${Math.abs(raw.profit)} ${raw.unit}`;
 
 export function chooseAccounts({ filings }) {
-  const byYear = Object.groupBy(only(filings, 'Accounts'), (filing) => filing.fy);
+  const byYear = groupBy(only(filings, 'Accounts'), (filing) => filing.fy);
   const accounts = [];
   const problems = [];
   for (const sets of Object.values(byYear)) {
@@ -279,18 +285,27 @@ function jumpProblem(before, after) {
     kind: 'check-unit', group: 'story', title: `Please check the units for ${from} and ${to}`,
     wrong: `Revenue in one of these years is at least ${FAR} times the other. One of the units may be wrong, or sales may really have changed that much.`,
     says: `${says(before)}. ${says(after)}.`,
-    did: 'Did not guess. Nothing in the file shows clearly which year is wrong, so we made no correction for this jump and do not call it a rise or fall in sales.',
+    did: 'Did not guess. Nothing in the file shows clearly which year is wrong, so we corrected no units and do not call this a rise or fall in sales.',
     sure: 'Please check',
     short: `Please check: revenue is at least ${FAR} times apart between ${from} and ${to}. The unit for one of them may be wrong.`,
     ids: [before.id, after.id], fys: [before.fy, after.fy],
   };
 }
 
+/** Neighbouring years whose revenue is at least 10 times apart. */
+const jumpsIn = (accounts) => accounts.slice(1).map((after, i) => [accounts[i], after])
+  .filter(([before, after]) => timesApart(before.revenue, after.revenue) >= FAR);
+
+/**
+ * Corrects wrong units, but only if that explains every 10-times jump in the file. If a jump is left,
+ * a neighbour we relied on may itself be wrong, so correct nothing and ask the reader to check.
+ */
 export function fixUnitLabels({ accounts }) {
-  const checked = accounts.filter((account) => account.revenue > 0); // zero cannot be compared
+  const asFiled = accounts.filter((account) => account.revenue > 0); // zero cannot be compared
+  const checked = [...asFiled];
   const problems = [];
 
-  // Middle years first. The first and last years are then compared with corrected neighbours.
+  // Only years with a neighbour on both sides can be corrected.
   for (let i = 1; i < checked.length - 1; i += 1) {
     const [before, account, after] = checked.slice(i - 1, i + 2);
     const unit = betterUnit(before, account, after);
@@ -305,11 +320,8 @@ export function fixUnitLabels({ accounts }) {
     checked[i] = fixed;
   }
 
-  // Any 10-times jump still left may be a wrong unit, but nothing shows which year is wrong.
-  // Name both years and ask the reader to check, without guessing.
-  for (let i = 1; i < checked.length; i += 1) {
-    const [before, after] = checked.slice(i - 1, i + 1);
-    if (timesApart(before.revenue, after.revenue) >= FAR) problems.push(jumpProblem(before, after));
+  if (jumpsIn(checked).length) {
+    return { accounts, problems: jumpsIn(asFiled).map(([before, after]) => jumpProblem(before, after)) };
   }
   const fixedById = new Map(checked.map((account) => [account.fy, account]));
   return { accounts: accounts.map((account) => fixedById.get(account.fy) ?? account), problems };

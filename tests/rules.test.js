@@ -153,3 +153,36 @@ test('the original file has exactly 8 problems and no unit left to check', () =>
   assert.ok(!kinds(story).includes('check-unit'));
   assert.match(story.sentence, /^Sales grew from/);
 });
+
+/** The real file with the amounts for these years 100 times too small. */
+const tooSmall = (...years) => {
+  const data = original();
+  for (const item of data.filings) {
+    if (item.form === 'Accounts' && years.includes(item.financial_year)) { item.revenue /= 100; item.profit /= 100; }
+  }
+  return data;
+};
+
+test('a correct year between wrong ones is never changed', () => {
+  const data = tooSmall('2019-20', '2021-22'); // 2023-24 is already wrong in the file, and 2022-23 is right
+  const result = run(data);
+  assert.ok(result.accounts.every((account) => !account.corrected));
+  assert.equal(result.accounts.find((account) => account.fy === 2022).revenue, 63800000);
+  assert.ok(kinds(result).includes('check-unit') && !kinds(result).includes('unit-label'));
+  assert.doesNotMatch(everyWord(tell(data)), /Corrected|Sales (fell|grew) from/);
+});
+
+test('units are corrected only when no 10-times jump is left, whichever years are wrong', () => {
+  const years = original().filings.filter((item) => item.form === 'Accounts').map((item) => item.financial_year);
+  const all = [...new Set(years)];
+  for (let pattern = 0; pattern < 2 ** all.length; pattern += 1) {
+    const { accounts: list, problems } = run(tooSmall(...all.filter((_, i) => pattern & (2 ** i))));
+    const jump = list.some((account, i) => i > 0 && Math.max(account.revenue / list[i - 1].revenue, list[i - 1].revenue / account.revenue) >= 10);
+    assert.equal(problems.some((problem) => problem.kind === 'check-unit'), jump);
+    if (jump) assert.ok(list.every((account) => !account.corrected && account.revenue === account.asFiled.revenue));
+  }
+});
+
+test('a unit to check comes before the other problems', () => {
+  assert.equal(kinds(run(markedLakhs('2022-23')))[0], 'check-unit');
+});

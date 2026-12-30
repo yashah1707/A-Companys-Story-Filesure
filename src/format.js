@@ -81,12 +81,6 @@ export function money(rupees, decimals = 2) {
   return `₹${indian(amount / CRORE, decimals)} crore`;
 }
 
-/** Rounded for the headline: "₹96 lakh", "₹11.2 crore". */
-export function roundMoney(rupees) {
-  const amount = Math.abs(rupees);
-  return money(rupees, amount >= 10 * LAKH && amount < 99.5 * LAKH ? 0 : 1);
-}
-
 /** For the table: every year in lakh with one decimal. */
 export const lakhText = (rupees) => new Intl.NumberFormat('en-IN',
   { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(rupees / LAKH);

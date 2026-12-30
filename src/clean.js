@@ -20,7 +20,7 @@ const RULES = [
 ];
 
 // Most important first. Anything not listed goes after these, in the order found.
-const IMPORTANCE = ['unit-label', 'missing-accounts', 'loan-order', 'revised-accounts', 'missing-returns'];
+const IMPORTANCE = ['unit-label', 'check-unit', 'missing-accounts', 'loan-order', 'revised-accounts', 'missing-returns'];
 const rank = (problem) => (IMPORTANCE.indexOf(problem.kind) + 1) || IMPORTANCE.length + 1;
 
 /**

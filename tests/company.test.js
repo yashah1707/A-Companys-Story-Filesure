@@ -1,6 +1,7 @@
 // The real file: results must match the expected table.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { money } from '../src/format.js';
 import { original, run, tell, kinds, find } from './helpers.js';
 
 test('revenue and profit match the expected table, in whole rupees', () => {
@@ -60,7 +61,8 @@ test('only the 2019-20 accounts are noted as later than usual', () => {
 
 test('headline, directors and as-filed sets', () => {
   const story = tell(original());
-  assert.equal(story.sentence, 'Sales grew from ₹96 lakh in its first full year (2017-18) to ₹11.2 crore in 2024-25, with a loss in 2019-20.');
+  assert.equal(story.sentence, 'Sales grew from ₹96.4 lakh in its first full year (2017-18) to ₹11.25 crore in 2024-25, with a loss in 2019-20.');
+  assert.ok(story.sentence.includes(money(story.facts.accounts.revenue)), 'the headline and the key fact show the same amount');
   assert.deepEqual(story.facts.directors.names, ['Meera Joshi', 'Farah Khan']);
   const sets = Object.fromEntries(story.years.map((year) => [year.label, year.asFiled.map((set) => `${set.id} ${set.revenue}`)]));
   assert.deepEqual(sets['2018-19'], ['S1081 21470000', 'S1081 21470000']);

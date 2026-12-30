@@ -2,7 +2,7 @@
 // Every sentence is built from the data.
 
 import {
-  yearText, yearOfDate, dateText, money, roundMoney, profitText, marginOf, marginText,
+  yearText, yearOfDate, dateText, money, profitText, marginOf, marginText,
   salesChange, listText, plural,
 } from './format.js';
 
@@ -31,12 +31,12 @@ function storySentence(cleaned) {
   const jumps = findJumps(cleaned);
   const doubt = jumps.length ? ` Please check the units first: revenue is at least 10 times apart ${jumpsText(jumps)}.` : '';
   if (first === latest) {
-    return `Sales were ${roundMoney(latest.revenue)} in ${yearText(latest.fy)}, with ${latest.profit === 0 ? '' : 'a '}${profitText(latest.profit)}.${doubt}`;
+    return `Sales were ${money(latest.revenue)} in ${yearText(latest.fy)}, with ${latest.profit === 0 ? '' : 'a '}${profitText(latest.profit)}.${doubt}`;
   }
 
   const firstFull = cleaned.started !== null && first.fy === cleaned.firstFy + (isOddYear(cleaned, cleaned.firstFy) ? 1 : 0);
-  const from = `${roundMoney(first.revenue)} in ${firstFull ? `its first full year (${yearText(first.fy)})` : yearText(first.fy)}`;
-  const to = `${roundMoney(latest.revenue)} in ${yearText(latest.fy)}`;
+  const from = `${money(first.revenue)} in ${firstFull ? `its first full year (${yearText(first.fy)})` : yearText(first.fy)}`;
+  const to = `${money(latest.revenue)} in ${yearText(latest.fy)}`;
   const ratio = latest.revenue / first.revenue;
   const verb = Math.abs(ratio - 1) < 0.005 || first.revenue === latest.revenue ? 'went' : latest.revenue > first.revenue ? 'grew' : 'fell';
 

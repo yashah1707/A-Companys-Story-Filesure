@@ -1,7 +1,7 @@
 // The chart must tell the truth: heights in proportion, and gaps left as gaps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartLayout, chartMoney, viewNote, yearToSelect } from '../src/layout.js';
+import { chartLayout, chartMoney, nextIndex, viewNote, yearToSelect } from '../src/layout.js';
 import { money } from '../src/format.js';
 import { original, tell, accounts, company } from './helpers.js';
 
@@ -113,4 +113,8 @@ test('the chart and the panel show the same number for the same amount', () => {
     assert.equal(chartMoney(amount).join(' '), money(amount));
   }
   assert.equal(money(77000), '₹0.77 lakh');
+});
+
+test('the year buttons stop at both ends', () => {
+  assert.deepEqual([nextIndex(0, -1, 9), nextIndex(0, 1, 9), nextIndex(8, 1, 9), nextIndex(8, -1, 9), nextIndex(0, 1, 1)], [null, 1, null, 7, null]);
 });

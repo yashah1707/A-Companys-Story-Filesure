@@ -1,7 +1,7 @@
 // Revenue as stacks of boxes, profit and loss below, and the same numbers as a table.
 import { el, svg, section, more } from './dom.js';
 import { flag } from './timeline.js';
-import { chartLayout, chartMoney, setsFor, viewNote, yearToSelect, LINE } from '../layout.js';
+import { chartLayout, chartMoney, nextIndex, setsFor, viewNote, yearToSelect, LINE } from '../layout.js';
 import { lakhText, money, profitText } from '../format.js';
 
 const profitCell = (profit) => (profit < 0 ? `Loss ${lakhText(-profit)}` : lakhText(profit));
@@ -208,16 +208,17 @@ function boxChart(story) {
       button.setAttribute('aria-label', spoken(years[i], view));
       button.tabIndex = i === index ? 0 : -1;
     });
-    back.disabled = index === 0;
-    next.disabled = index === years.length - 1;
+    // Not "disabled": that would drop the keyboard focus when the last year is reached.
+    back.setAttribute('aria-disabled', nextIndex(index, -1, years.length) === null);
+    next.setAttribute('aria-disabled', nextIndex(index, 1, years.length) === null);
     panel.replaceChildren(...yearPanel(years[index], view).flat().filter(Boolean));
     if (layout) paint();
   }
 
   /** Moves the choice by one or more years. */
   function move(by, focus) {
-    const index = years.findIndex((year) => year.fy === selected) + by;
-    if (index < 0 || index >= years.length) return;
+    const index = nextIndex(years.findIndex((year) => year.fy === selected), by, years.length);
+    if (index === null) return;
     select(years[index].fy);
     if (focus) buttons[index].focus();
     reveal(index);

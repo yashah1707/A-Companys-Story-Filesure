@@ -9,6 +9,27 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <script>
+    // If a script does not arrive or cannot run, say so instead of showing "Reading the filings" for ever.
+    // This is written into the page, in simple code, so it works when the other files do not.
+    (function () {
+      function explain() {
+        var loading = document.getElementById('loading');
+        if (!loading) return; // the page has already opened
+        var button = document.createElement('button');
+        button.textContent = 'Try again';
+        button.onclick = function () { location.reload(); };
+        loading.setAttribute('role', 'alert');
+        loading.textContent = 'This page did not load fully. Check your internet connection and try again. If it still does not open, update your browser or use a newer one. ';
+        loading.appendChild(document.createElement('br'));
+        loading.appendChild(button);
+      }
+      window.addEventListener('error', function (event) {
+        if (event.target === window || event.target.tagName === 'SCRIPT') explain();
+      }, true);
+      setTimeout(explain, 15000);
+    }());
+  </script>
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
