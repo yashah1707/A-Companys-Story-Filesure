@@ -1,6 +1,6 @@
 // Works out where everything in the chart goes, in pixels. Draws nothing, so it can be tested.
 
-import { CRORE, LAKH, listText } from './format.js';
+import { CRORE, LAKH, SMALL, listText, money } from './format.js';
 
 /**
  * An amount for a chart label, as [number, unit]: ["₹1.02", "crore"]. Every label carries its own unit,
@@ -8,8 +8,7 @@ import { CRORE, LAKH, listText } from './format.js';
  */
 export function chartMoney(rupees) {
   const amount = Math.abs(rupees);
-  if (amount === 0) return ['₹0'];
-  if (amount < 0.005 * LAKH) return ['<₹0.01', 'lakh'];
+  if (amount < SMALL) return [money(amount)];
   const show = (size, decimals) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: decimals }).format(amount / size)}`;
   if (amount < 99.995 * LAKH) return [show(LAKH, 2), 'lakh'];
   if (amount < 100000 * CRORE) return [show(CRORE, amount < 100 * CRORE ? 2 : 0), 'crore'];

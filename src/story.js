@@ -13,19 +13,24 @@ const isCount = (value) => typeof value === 'number' && Number.isFinite(value) &
 /** True when a year is not a normal 12 months, so its growth should not be headlined. */
 const isOddYear = (cleaned, fy) => fy === cleaned.firstFy && ['part', 'long'].includes(cleaned.firstYearLength);
 
+/** True when a year's unit may be wrong but there was too little to correct it with. */
+const isDoubtful = (cleaned, fy) => cleaned.problems.some((problem) => problem.kind === 'check-unit' && problem.fys.includes(fy));
+
 // ---------- Header ----------
 
 function storySentence(cleaned) {
   const { accounts, filings } = cleaned;
-  if (!filings.length) return 'We could not use any of the filings in this file, so there is no story to tell yet.';
+  if (!filings.length) return `We could not use ${cleaned.recordCount === 1 ? 'the only record' : `any of the ${plural(cleaned.recordCount, 'record')}`} in this file, so there is no story to tell yet. The reasons are listed below.`;
   if (!accounts.length) {
     return `This file has no accounts we can use, so we cannot show sales or profit. It has ${plural(filings.length, 'other filing')}, filed between ${
       dateText(filings[0].filed)} and ${dateText(filings.at(-1).filed)}.`;
   }
   const latest = accounts.at(-1);
   const first = accounts.find((account) => !isOddYear(cleaned, account.fy)) ?? latest;
+  const doubted = [first, latest].filter((account, i, both) => both.indexOf(account) === i && isDoubtful(cleaned, account.fy));
+  const doubt = doubted.length ? ` Please check this first: the unit for ${listText(doubted.map((account) => yearText(account.fy)))} may be wrong.` : '';
   if (first === latest) {
-    return `Sales were ${roundMoney(latest.revenue)} in ${yearText(latest.fy)}, with ${latest.profit === 0 ? '' : 'a '}${profitText(latest.profit)}.`;
+    return `Sales were ${roundMoney(latest.revenue)} in ${yearText(latest.fy)}, with ${latest.profit === 0 ? '' : 'a '}${profitText(latest.profit)}.${doubt}`;
   }
 
   const firstFull = cleaned.started !== null && first.fy === cleaned.firstFy + (isOddYear(cleaned, cleaned.firstFy) ? 1 : 0);
@@ -40,7 +45,7 @@ function storySentence(cleaned) {
   if (losses.length === span.length) ending = ', with a loss in every year that has accounts';
   else if (losses.length > 3) ending = `, with a loss in ${losses.length} of the ${span.length} years that have accounts`;
   else if (losses.length) ending = `, with ${losses.length === 1 ? 'a loss' : 'losses'} in ${listText(losses)}`;
-  return `Sales ${verb} from ${from} to ${to}${ending}.`;
+  return `Sales ${verb} from ${from} to ${to}${ending}.${doubt}`;
 }
 
 /** The plain sentence above the chart. */
@@ -79,6 +84,7 @@ function keyFacts(cleaned) {
   return {
     accounts: latest ? {
       year: yearText(latest.fy), revenue: latest.revenue, profit: latest.profit, corrected: Boolean(latest.corrected),
+      doubtful: isDoubtful(cleaned, latest.fy),
     } : null,
     directors: currentDirectors(cleaned),
   };
@@ -169,9 +175,11 @@ function buildYears(cleaned) {
     .map((filing) => (filing.form === 'Accounts' ? accounts.find((account) => account.fy === filing.fy) : filing));
   const placed = shown.map((filing) => ({ fy: filing.fy ?? yearOfDate(filing.filed), filing }));
 
-  const numbers = [...placed.map((item) => item.fy), ...missingAccounts, ...cleaned.missingReturns];
+  // Accounts we had to skip still get their year, unless that year is outside the life of this file.
+  const unreadable = skipped.filter((item) => item.form === 'Accounts' && item.fy !== null && item.fy >= cleaned.firstFy
+    && cleaned.endOfFile && item.fy <= yearOfDate(cleaned.endOfFile)).map((item) => item.fy);
+  const numbers = [...placed.map((item) => item.fy), ...missingAccounts, ...cleaned.missingReturns, ...unreadable];
   if (!numbers.length) return [];
-  const unreadable = skipped.filter((item) => item.form === 'Accounts').map((item) => item.fy);
 
   const years = [];
   for (let fy = Math.min(...numbers); fy <= Math.max(...numbers); fy += 1) {

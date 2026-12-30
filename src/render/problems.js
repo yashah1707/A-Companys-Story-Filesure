@@ -1,5 +1,5 @@
 // The problems we found, what else is worth knowing, and records we could not use.
-import { el, section, more } from './dom.js';
+import { el, section, more, longList } from './dom.js';
 import { originalFiling } from './timeline.js';
 import { plural } from '../format.js';
 
@@ -16,7 +16,7 @@ const smallProblem = (problem) => el('li', {},
     ['What we did', problem.did], ['How sure we are', problem.sure]])));
 
 const group = (title, problems, className, render) => problems.length > 0 && [
-  el('h3', {}, title), el('ul', { class: className }, problems.map(render))];
+  el('h3', {}, title), longList(className, problems.map(render))];
 
 export function renderProblems({ problems, notes, skipped, counts }) {
   const inGroup = (name) => problems.filter((problem) => problem.group === name);
@@ -28,9 +28,9 @@ export function renderProblems({ problems, notes, skipped, counts }) {
     group('Small clean-ups', inGroup('cleanup'), 'cleanups', smallProblem),
     skipped.length > 0 && [
       el('h3', {}, 'Records we could not use'),
-      el('p', {}, `We left out ${plural(skipped.length, 'record')}. The rest of the story does not use them.`),
-      el('ul', { class: 'cleanups' }, skipped.map((item) => el('li', {}, more(`${item.form}, ${item.id}: ${item.reason}`, originalFiling(item.raw)))))],
+      el('p', {}, `We left out ${plural(skipped.length, 'record')}${skipped.length < counts.records ? ' and built the story from the rest' : ''}. To include ${skipped.length === 1 ? 'it' : 'them'}, correct the file and choose it again.`),
+      longList('cleanups', skipped.map((item) => el('li', {}, more(`${item.form}, ${item.id}: ${item.reason}`, originalFiling(item.raw)))))],
     notes.length > 0 && [
       el('h3', {}, 'Also worth knowing'),
-      el('ul', { class: 'notes' }, notes.map((note) => el('li', {}, note.text)))]);
+      longList('notes', notes.map((note) => el('li', {}, note.text)))]);
 }

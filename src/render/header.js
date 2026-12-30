@@ -5,9 +5,17 @@ import { money, profitText, dateText, listText, plural } from '../format.js';
 const fact = (name, value, detail, kind = '') =>
   el('div', { class: `fact ${kind}` }, el('dt', {}, name), el('dd', {}, el('strong', {}, value), el('span', {}, detail)));
 
+const short = (name) => (name.length > 60 ? `${name.slice(0, 57)}…` : name); // the timeline has it in full
+
+/** Up to four names, so a long list does not push the story off the screen. */
+function namesText(names) {
+  if (names.length <= 4) return listText(names.map(short));
+  return `${names.slice(0, 3).map(short).join(', ')} and ${names.length - 3} more`;
+}
+
 function directorsFact({ names, asOf, startKnown }) {
   if (!names.length) return fact('Directors', 'Not in this file', 'No names are given', 'people');
-  return fact('Directors', listText(names),
+  return fact('Directors', namesText(names),
     `${startKnown ? 'According to this file' : 'Those named in this file'}. Last filing about them: ${dateText(asOf)}`, 'people');
 }
 
@@ -20,10 +28,10 @@ function noticeText({ problems, skipped }) {
 
 export function renderHeader(story, madeUp) {
   const { accounts, directors } = story.facts;
-  const year = accounts && `${accounts.year}, the latest accounts in this file${accounts.corrected ? ' (corrected)' : ''}`;
+  const year = accounts && `${accounts.year}, the latest accounts in this file${accounts.corrected ? ' (corrected)' : ''}${accounts.doubtful ? '. The unit may be wrong' : ''}`;
   return el('header', { class: 'wrap intro' },
     el('p', { class: 'tag' }, madeUp ? 'Made-up company' : 'Your file'),
-    el('h1', {}, story.company),
+    el('h1', { class: story.company.length > 60 ? 'long-name' : null }, story.company),
     el('p', { class: 'sentence' }, story.sentence),
     el('dl', { class: 'facts' },
       accounts && fact('Latest revenue', money(accounts.revenue), year),

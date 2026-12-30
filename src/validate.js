@@ -4,29 +4,29 @@ import { readYear } from './format.js';
 
 export const MAX_BYTES = 2 * 1024 * 1024;
 
-const HOW_TO = 'Choose a JSON file with a company name and a list of filings, or go back to the original company.';
+const HOW_TO = 'Choose another file below, or go back to the original company.';
 const fail = (title, message) => ({ ok: false, title, message, next: HOW_TO });
 
 /** Checks the whole file. Returns { ok: true, data } or a friendly explanation. */
 export function checkFile(text, bytes = new TextEncoder().encode(text).length) {
-  if (bytes > MAX_BYTES) return fail('This file is too large', 'We can read files up to 2 MB.');
-  if (text.trim() === '') return fail('This file is empty', 'There is nothing in it to read.');
+  if (bytes > MAX_BYTES) return fail('This file is too large', 'We can read files up to 2 MB, which is thousands of filings. Check that you picked the right file.');
+  if (text.trim() === '') return fail('This file is empty', 'There is nothing inside it. It may not have finished downloading or saving.');
 
   let data;
   try {
     data = JSON.parse(text);
   } catch {
-    return fail('We could not read this file', 'It is not valid JSON, the format these filings come in.');
+    return fail('We could not read this file', 'It is damaged, or it is a different kind of file, such as a PDF or an Excel sheet. We need a filings file, with a name ending in .json.');
   }
   if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    return fail('This file has a different layout', 'We expected a company name and a list called "filings".');
+    return fail('This is not a filings file', 'We could open it, but it does not hold a company name and a list of its filings.');
   }
-  if (Object.keys(data).length === 0) return fail('This file is empty', 'It has no company and no filings.');
+  if (Object.keys(data).length === 0) return fail('This file is empty', 'We could open it, but it has no company and no filings in it.');
   if (!Array.isArray(data.filings)) {
-    return fail('This file has no list of filings', 'We looked for a list called "filings" and did not find one.');
+    return fail('This file has no list of filings', 'We could open it, but it needs a list called “filings”, and we did not find one.');
   }
   if (data.filings.length === 0) {
-    return fail('There are no filings yet', 'The list of filings in this file is empty, so there is no story to tell.');
+    return fail('There are no filings yet', 'The file is fine, but its list of filings is empty, so there is no story to tell.');
   }
   return { ok: true, data };
 }
@@ -76,7 +76,7 @@ const FORMS = {
 
 /** Why a filing cannot be used, or null if it can. Dates are checked later, by the date rule. */
 export function filingFault(raw) {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return 'It is not a filing record.';
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return 'This entry is empty or is not a filing.';
   if (!Object.hasOwn(FORMS, String(raw.form))) return 'We do not know this type of form.';
   return FORMS[raw.form](raw);
 }

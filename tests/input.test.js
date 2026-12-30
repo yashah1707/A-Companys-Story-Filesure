@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { checkFile, MAX_BYTES } from '../src/validate.js';
 import { boxValue } from '../src/story.js';
 import { money, readDate, readYear, fullRupees } from '../src/format.js';
@@ -124,4 +125,38 @@ test('the story is the same in India and New York', () => {
   assert.equal(newYorkOffset, '300');
   assert.equal(india, newYork);
   assert.match(india, /29 October 2019/);
+});
+
+const sample = (name) => readFileSync(new URL(`../samples/${name}.json`, import.meta.url), 'utf8');
+
+test('the empty sample gets a message, not a story', () => {
+  assert.match(checkFile(sample('empty')).title, /no filings yet/);
+});
+
+test('the sample with mistakes keeps the good years and lists every skipped record', () => {
+  const story = tell(JSON.parse(sample('wrong')));
+  assert.deepEqual(story.skipped.map((item) => item.id), ['W4', 'W6', 'W7', 'W11', 'W9', 'W10']);
+  assert.deepEqual(story.years.filter((year) => year.accounts).map((year) => year.label), ['2018-19', '2019-20', '2021-22', '2024-25']);
+  assert.deepEqual(story.years.filter((year) => year.status === 'unreadable').map((year) => year.label), ['2020-21', '2022-23', '2023-24']);
+});
+
+test('the very long sample is 500 filings over 30 years with a 300-character name', () => {
+  const data = JSON.parse(sample('long'));
+  const story = tell(data);
+  assert.equal(data.filings.length, 500);
+  assert.equal(data.company.length, 300);
+  assert.equal(story.years.filter((year) => year.accounts).length, 30);
+  assert.equal(story.skipped.length, 0);
+  for (const line of sentences(story)) assert.doesNotMatch(line, BAD_WORDS);
+});
+
+test('when the newest accounts are skipped, their year stays and the headline does not trust a doubtful unit', () => {
+  const data = original();
+  data.filings.find((item) => item.id === 'S1266').revenue = -5;
+  const story = tell(data);
+  assert.equal(story.years.at(-1).label, '2024-25');
+  assert.equal(story.years.at(-1).status, 'unreadable');
+  assert.match(story.sentence, /the unit for 2023-24 may be wrong/);
+  assert.equal(story.facts.accounts.doubtful, true);
+  assert.doesNotMatch(tell(original()).sentence, /check/);
 });

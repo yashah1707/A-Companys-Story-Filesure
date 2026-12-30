@@ -43,6 +43,13 @@ export const icon = (path, className) =>
 export const section = (id, title, ...children) =>
   el('section', { id, class: 'wrap', 'aria-labelledby': `${id}-title` }, el('h2', { id: `${id}-title` }, title), ...children);
 
+/** A long list: the first few items, with the rest one tap away. */
+export function longList(className, items, limit = 8) {
+  const list = (part) => el('ul', { class: className }, part);
+  if (items.length <= limit + 1) return [list(items)];
+  return [list(items.slice(0, limit)), more(`Show ${items.length - limit} more`, list(items.slice(limit)))];
+}
+
 /** Closed details that the reader can open. */
 export const more = (label, ...children) =>
   el('details', {}, el('summary', {}, label), el('div', { class: 'details-body' }, ...children));

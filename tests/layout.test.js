@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chartLayout, chartMoney, viewNote, yearToSelect } from '../src/layout.js';
+import { money } from '../src/format.js';
 import { original, tell, accounts, company } from './helpers.js';
 
 const story = tell(original());
@@ -105,4 +106,11 @@ test('the note under the switch is true and explains the jump', () => {
   assert.match(viewNote(story.years, 'filed'), /converted from the unit.*sudden change in 2023-24 is very likely a wrong unit/);
   assert.doesNotMatch(viewNote(withUnits(null).years, 'filed'), /wrong unit/);
   assert.doesNotMatch(viewNote(story.years, 'filed'), /exactly/i);
+});
+
+test('the chart and the panel show the same number for the same amount', () => {
+  for (const amount of [0, 300, 9999, 10000, 77000, 99999, 310000, 7700000, 9999999, 10230000, 112460000]) {
+    assert.equal(chartMoney(amount).join(' '), money(amount));
+  }
+  assert.equal(money(77000), '₹0.77 lakh');
 });

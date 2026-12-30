@@ -1,5 +1,5 @@
 // The year-by-year story, with the original filings one tap away.
-import { el, icon, section, more } from './dom.js';
+import { el, icon, section, more, longList } from './dom.js';
 import { fullRupees, plural } from '../format.js';
 import { unitSize } from '../validate.js';
 
@@ -32,7 +32,8 @@ function originalValue(key, value, raw) {
 
 /** A filing exactly as the file gives it. */
 export function originalFiling(raw) {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return el('p', { class: 'raw' }, JSON.stringify(raw) ?? 'Nothing');
+  if (raw === null) return el('p', { class: 'raw' }, 'This entry is empty.');
+  if (typeof raw !== 'object' || Array.isArray(raw)) return el('p', { class: 'raw' }, JSON.stringify(raw) ?? 'Nothing');
   return el('dl', { class: 'raw' }, Object.entries(raw).map(([key, value]) => el('div', {},
     el('dt', {}, Object.hasOwn(LABELS, key) ? LABELS[key] : key), el('dd', {}, originalValue(key, value, raw)))));
 }
@@ -55,7 +56,7 @@ function renderYear(year) {
     el('p', { class: 'year-label' }, year.label),
     el('div', { class: 'year-body' },
       el('h3', {}, el('span', { class: 'visually-hidden' }, `${year.label}: `), year.headline),
-      year.events.length > 0 && el('ul', { class: 'events' }, year.events.map(renderEvent)),
+      year.events.length > 0 && longList('events', year.events.map(renderEvent)),
       year.warnings.map(flag), year.notes.map(aside),
       originals.length > 0 && more(originals.length === 1 ? 'See the original filing' : `See the ${plural(originals.length, 'original filing')}`,
         originals.map(originalFiling))));

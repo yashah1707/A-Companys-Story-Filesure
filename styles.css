@@ -158,8 +158,12 @@ summary:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .notes { margin-top: 0.75rem; padding-left: 1.125rem; list-style: disc; max-width: 42rem; }
 .notes li + li { margin-top: 0.5rem; }
 
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; margin-top: 0.75rem; }
+.long-name { font-size: 1.25rem; line-height: 1.35; letter-spacing: -0.01em; }
 .message { padding-block: 4rem; display: grid; gap: 0.75rem; justify-items: start; }
-button { min-height: 44px; padding: 0.625rem 1.125rem; border: 0; border-radius: 0.5rem; background: var(--purple-dark); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button, .button { display: inline-block; min-height: 44px; padding: 0.625rem 1.125rem; border: 0; border-radius: 0.5rem; background: var(--purple-dark); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.quiet { border: 1px solid #c9ced6; background: var(--card); color: var(--purple-dark); }
+input:focus-visible + .button { outline: 3px solid var(--purple-dark); outline-offset: 2px; }
 
 footer { margin-top: 4rem; padding-block: 1.5rem 2.5rem; border-top: 1px solid var(--border); font-size: 0.9375rem; color: var(--muted); }
 footer p + p { margin-top: 0.5rem; }

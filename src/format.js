@@ -5,6 +5,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
 
 export const LAKH = 100000;
 export const CRORE = 10000000;
+export const SMALL = 10000; // below this, lakh would round away too much, so show rupees
 
 const indian = (number, decimals = 0) =>
   new Intl.NumberFormat('en-IN', { maximumFractionDigits: decimals }).format(number);
@@ -71,10 +72,10 @@ export function yearOfDate(iso) {
 
 // ---------- Money: always whole rupees until it is shown ----------
 
-/** 41290000 -> "₹4.13 crore", 4500000 -> "₹45 lakh". Never shows a minus sign: see profitText. */
+/** 41290000 -> "₹4.13 crore", 4500000 -> "₹45 lakh", 77000 -> "₹0.77 lakh", 300 -> "₹300". Never shows a minus sign: see profitText. */
 export function money(rupees, decimals = 2) {
   const amount = Math.abs(rupees);
-  if (amount < LAKH) return `₹${indian(amount, 2)}`;
+  if (amount < SMALL) return `₹${indian(amount, 2)}`;
   const lakhs = Number((amount / LAKH).toFixed(decimals));
   if (lakhs < 100) return `₹${indian(lakhs, decimals)} lakh`;
   return `₹${indian(amount / CRORE, decimals)} crore`;
