@@ -28,7 +28,7 @@ function noticeText({ problems, skipped }) {
 
 export function renderHeader(story, madeUp) {
   const { accounts, directors } = story.facts;
-  const year = accounts && `${accounts.year}, the latest accounts in this file${accounts.corrected ? ' (corrected)' : ''}${accounts.doubtful ? '. The unit may be wrong' : ''}`;
+  const year = accounts && `${accounts.year}, the latest accounts in this file${accounts.corrected ? ' (corrected)' : ''}${accounts.doubt ? `. ${accounts.doubt}` : ''}`;
   return el('header', { class: 'wrap intro' },
     el('p', { class: 'tag' }, madeUp ? 'Made-up company' : 'Your file'),
     el('h1', { class: story.company.length > 60 ? 'long-name' : null }, story.company),
@@ -38,5 +38,5 @@ export function renderHeader(story, madeUp) {
       accounts && fact(accounts.profit < 0 ? 'Latest result' : 'Latest profit',
         accounts.profit < 0 ? `Loss of ${money(accounts.profit)}` : money(accounts.profit), year),
       directorsFact(directors)),
-    el('a', { class: 'notice', href: '#problems' }, noticeText(story.counts)));
+    el('a', { class: story.counts.problems || story.counts.skipped ? 'notice' : 'notice good', href: '#problems' }, noticeText(story.counts)));
 }

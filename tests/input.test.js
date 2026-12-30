@@ -156,7 +156,8 @@ test('when the newest accounts are skipped, their year stays and the headline do
   const story = tell(data);
   assert.equal(story.years.at(-1).label, '2024-25');
   assert.equal(story.years.at(-1).status, 'unreadable');
-  assert.match(story.sentence, /the unit for 2023-24 may be wrong/);
-  assert.equal(story.facts.accounts.doubtful, true);
+  assert.match(story.sentence, /10 times apart between 2022-23 and 2023-24/);
+  assert.match(story.facts.accounts.doubt, /2022-23 or 2023-24/);
+  assert.doesNotMatch(story.sentence, /fell|grew/);
   assert.doesNotMatch(tell(original()).sentence, /check/);
 });

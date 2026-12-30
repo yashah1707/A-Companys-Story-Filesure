@@ -13,8 +13,9 @@ const isCount = (value) => typeof value === 'number' && Number.isFinite(value) &
 /** True when a year is not a normal 12 months, so its growth should not be headlined. */
 const isOddYear = (cleaned, fy) => fy === cleaned.firstFy && ['part', 'long'].includes(cleaned.firstYearLength);
 
-/** True when a year's unit may be wrong but there was too little to correct it with. */
-const isDoubtful = (cleaned, fy) => cleaned.problems.some((problem) => problem.kind === 'check-unit' && problem.fys.includes(fy));
+/** Pairs of years at least 10 times apart that we could not explain. Changes across them are never stated as facts. */
+const findJumps = (cleaned) => cleaned.problems.filter((problem) => problem.kind === 'check-unit').map((problem) => problem.fys);
+const jumpsText = (jumps) => (jumps.length > 3 ? `in ${jumps.length} places` : listText(jumps.map(([from, to]) => `between ${yearText(from)} and ${yearText(to)}`)));
 
 // ---------- Header ----------
 
@@ -27,8 +28,8 @@ function storySentence(cleaned) {
   }
   const latest = accounts.at(-1);
   const first = accounts.find((account) => !isOddYear(cleaned, account.fy)) ?? latest;
-  const doubted = [first, latest].filter((account, i, both) => both.indexOf(account) === i && isDoubtful(cleaned, account.fy));
-  const doubt = doubted.length ? ` Please check this first: the unit for ${listText(doubted.map((account) => yearText(account.fy)))} may be wrong.` : '';
+  const jumps = findJumps(cleaned);
+  const doubt = jumps.length ? ` Please check the units first: revenue is at least 10 times apart ${jumpsText(jumps)}.` : '';
   if (first === latest) {
     return `Sales were ${roundMoney(latest.revenue)} in ${yearText(latest.fy)}, with ${latest.profit === 0 ? '' : 'a '}${profitText(latest.profit)}.${doubt}`;
   }
@@ -45,15 +46,20 @@ function storySentence(cleaned) {
   if (losses.length === span.length) ending = ', with a loss in every year that has accounts';
   else if (losses.length > 3) ending = `, with a loss in ${losses.length} of the ${span.length} years that have accounts`;
   else if (losses.length) ending = `, with ${losses.length === 1 ? 'a loss' : 'losses'} in ${listText(losses)}`;
+  if (jumps.length) return `The filings give sales of ${from} and ${to}${ending}.${doubt}`;
   return `Sales ${verb} from ${from} to ${to}${ending}.${doubt}`;
 }
 
 /** The plain sentence above the chart. */
-function chartSentence({ accounts, missingAccounts }) {
+function chartSentence(cleaned) {
+  const { accounts, missingAccounts } = cleaned;
   if (!accounts.length) return 'There are no accounts in this file that we can use, so there is nothing to draw.';
   const best = accounts.reduce((a, b) => (b.revenue > a.revenue ? b : a));
   const losses = accounts.filter((account) => account.profit < 0).map((account) => yearText(account.fy));
-  const parts = [`Sales were highest in ${yearText(best.fy)}, at ${money(best.revenue)}.`];
+  const jumps = findJumps(cleaned);
+  const parts = [jumps.length
+    ? `Please check: the big change ${jumpsText(jumps)} may be a wrong unit, not a real change in sales.`
+    : `Sales were highest in ${yearText(best.fy)}, at ${money(best.revenue)}.`];
   if (losses.length > 5) parts.push(`The company made a loss in ${losses.length} years.`);
   else if (losses.length) parts.push(`The company made a loss in ${listText(losses)}.`);
   if (missingAccounts.length > 5) parts.push(`${missingAccounts.length} years have no accounts, so they are gaps.`);
@@ -84,7 +90,7 @@ function keyFacts(cleaned) {
   return {
     accounts: latest ? {
       year: yearText(latest.fy), revenue: latest.revenue, profit: latest.profit, corrected: Boolean(latest.corrected),
-      doubtful: isDoubtful(cleaned, latest.fy),
+      doubt: findJumps(cleaned).filter((pair) => pair.includes(latest.fy)).map((pair) => `Please check: the unit for ${pair.map(yearText).join(' or ')} may be wrong`)[0] ?? '',
     } : null,
     directors: currentDirectors(cleaned),
   };
@@ -150,12 +156,18 @@ function yearHeadline(cleaned, fy, status, events) {
     return `${started ? 'The company started, with' : 'First accounts in this file, with'} ${result}${length}`;
   }
 
+  // A 10-times jump may only be a wrong unit, so ask instead of stating a rise or fall.
+  const jumps = findJumps(cleaned);
+  if (jumps.some(([, to]) => to === fy)) {
+    return `${account.profit < 0 ? 'A loss this year. ' : ''}Please check the units for ${yearText(before.fy)} and ${yearText(fy)}`;
+  }
+
   const earlier = accounts.slice(0, index);
   let profitWords = '';
   if (account.profit < 0) profitWords = before.profit < 0 ? 'another loss' : 'a loss';
   else if (account.profit > 0 && before.profit <= 0) {
     profitWords = earlier.some((item) => item.profit > 0) ? 'back in profit' : 'the first profit in this file';
-  } else if (account.profit > 0 && index === accounts.length - 1 && index > 1
+  } else if (account.profit > 0 && index === accounts.length - 1 && index > 1 && !jumps.length
     && earlier.every((item) => item.profit < account.profit)) profitWords = 'the highest profit in this file';
 
   // Growth from a part first year would mislead, so it is left out.

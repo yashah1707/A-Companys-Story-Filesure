@@ -49,12 +49,12 @@ test('real growth is not corrected, and no unit that fits means no change', () =
   assert.ok(noFit.accounts.every((a) => !a.corrected));
 });
 
-test('first and last years are never corrected, only flagged', () => {
+test('first and last years are never corrected, only flagged with their neighbour', () => {
   const last = run(company(accounts('2015-16', 100), accounts('2016-17', 120), accounts('2017-18', 1.4)));
   assert.equal(last.accounts[2].revenue, 140000);
-  assert.deepEqual(find(last, 'check-unit').fys, [2017]);
+  assert.deepEqual(find(last, 'check-unit').fys, [2016, 2017]);
   const first = run(company(accounts('2015-16', 1), accounts('2016-17', 120), accounts('2017-18', 140)));
-  assert.deepEqual(find(first, 'check-unit').fys, [2015]);
+  assert.deepEqual(find(first, 'check-unit').fys, [2015, 2016]);
 });
 
 test('a date that can be read two ways is read day first and flagged', () => {
@@ -108,4 +108,48 @@ test('a year with unreadable accounts is not called missing', () => {
   const story = tell(data);
   assert.deepEqual(find(story, 'missing-accounts').fys, [2020]);
   assert.equal(story.years.find((year) => year.label === '2017-18').status, 'unreadable');
+});
+
+/** The real file with these years marked lakhs, so they are 100 times too small. */
+const markedLakhs = (...years) => {
+  const data = original();
+  for (const item of data.filings) if (item.form === 'Accounts' && years.includes(item.financial_year)) item.unit = 'lakhs';
+  return data;
+};
+const everyWord = (story) => [story.sentence, story.chartSentence, story.facts.accounts.doubt, ...story.years.map((year) => year.headline)].join('\n');
+
+test('two wrong units in a row: both jumps are flagged with both years, and nothing is guessed', () => {
+  const data = markedLakhs('2022-23', '2023-24');
+  const result = run(data);
+  assert.ok(result.accounts.every((account) => !account.corrected));
+  assert.deepEqual(result.problems.filter((problem) => problem.kind === 'check-unit').map((problem) => problem.fys), [[2021, 2022], [2023, 2024]]);
+  const story = tell(data);
+  const words = everyWord(story);
+  assert.doesNotMatch(words, /98%|126 times|Sales (fell|grew) from|highest/);
+  for (const pair of ['2021-22 and 2022-23', '2023-24 and 2024-25']) assert.match(story.sentence, new RegExp(pair));
+  for (const fy of [2021, 2022, 2023, 2024]) {
+    const event = story.years.find((year) => year.fy === fy).events.find((item) => item.type === 'accounts');
+    assert.ok(event.warnings.some((text) => /Please check/.test(text)), String(fy));
+  }
+});
+
+test('three wrong units in a row, or a jump no unit explains, are flagged the same way', () => {
+  const three = run(company(accounts('2014-15', 100), accounts('2015-16', 1.1), accounts('2016-17', 1.2), accounts('2017-18', 1.3), accounts('2018-19', 140)));
+  assert.ok(three.accounts.every((account) => !account.corrected));
+  assert.deepEqual(three.problems.filter((problem) => problem.kind === 'check-unit').map((problem) => problem.fys), [[2014, 2015], [2017, 2018]]);
+  const middle = run(company(accounts('2015-16', 1000), accounts('2016-17', 80), accounts('2017-18', 1000)));
+  assert.deepEqual(middle.problems.filter((problem) => problem.kind === 'check-unit').map((problem) => problem.fys), [[2015, 2016], [2016, 2017]]);
+});
+
+test('the check starts at exactly 10 times', () => {
+  const pair = (after) => kinds(run(company(accounts('2015-16', 10), accounts('2016-17', after)))).includes('check-unit');
+  assert.equal(pair(99.9), false);
+  assert.equal(pair(100), true);
+});
+
+test('the original file has exactly 8 problems and no unit left to check', () => {
+  const story = tell(original());
+  assert.equal(story.counts.problems, 8);
+  assert.ok(!kinds(story).includes('check-unit'));
+  assert.match(story.sentence, /^Sales grew from/);
 });

@@ -272,6 +272,20 @@ function unitProblem(before, account, after, fixed, unit) {
   };
 }
 
+function jumpProblem(before, after) {
+  const [from, to] = [yearText(before.fy), yearText(after.fy)];
+  const says = (account) => `${account.id} (${yearText(account.fy)}) says revenue of ${account.raw.revenue} ${account.raw.unit}, which is ${money(account.asFiled.revenue)}`;
+  return {
+    kind: 'check-unit', group: 'story', title: `Please check the units for ${from} and ${to}`,
+    wrong: `Revenue in one of these years is at least ${FAR} times the other. One of the units may be wrong, or sales may really have changed that much.`,
+    says: `${says(before)}. ${says(after)}.`,
+    did: 'Did not guess. Nothing in the file shows clearly which year is wrong, so we made no correction for this jump and do not call it a rise or fall in sales.',
+    sure: 'Please check',
+    short: `Please check: revenue is at least ${FAR} times apart between ${from} and ${to}. The unit for one of them may be wrong.`,
+    ids: [before.id, after.id], fys: [before.fy, after.fy],
+  };
+}
+
 export function fixUnitLabels({ accounts }) {
   const checked = accounts.filter((account) => account.revenue > 0); // zero cannot be compared
   const problems = [];
@@ -291,19 +305,11 @@ export function fixUnitLabels({ accounts }) {
     checked[i] = fixed;
   }
 
-  // The ends have one neighbour, which is not enough to correct them. Only ask the reader to check.
-  const ends = checked.length < 2 ? [] : [[checked.at(-1), checked.at(-2)]];
-  if (checked.length > 2) ends.unshift([checked[0], checked[1]]);
-  for (const [account, neighbour] of ends) {
-    if (timesApart(account.revenue, neighbour.revenue) < FAR) continue;
-    problems.push({
-      kind: 'check-unit', group: 'story', title: `Please check: the unit for ${yearText(account.fy)}`,
-      wrong: `Revenue is at least ${FAR} times larger or smaller than in ${yearText(neighbour.fy)}. The unit may be wrong, or sales may really have changed that much.`,
-      says: `${account.id} says revenue of ${account.raw.revenue} ${account.raw.unit}, which is ${money(account.asFiled.revenue)}.`,
-      did: 'Left it as filed. There is only one year next to it, which is not enough to correct it.',
-      sure: 'Please check', short: `Please check: revenue is at least ${FAR} times out from ${yearText(neighbour.fy)}, so the unit may be wrong.`,
-      ids: [account.id], fys: [account.fy],
-    });
+  // Any 10-times jump still left may be a wrong unit, but nothing shows which year is wrong.
+  // Name both years and ask the reader to check, without guessing.
+  for (let i = 1; i < checked.length; i += 1) {
+    const [before, after] = checked.slice(i - 1, i + 1);
+    if (timesApart(before.revenue, after.revenue) >= FAR) problems.push(jumpProblem(before, after));
   }
   const fixedById = new Map(checked.map((account) => [account.fy, account]));
   return { accounts: accounts.map((account) => fixedById.get(account.fy) ?? account), problems };
