@@ -1,4 +1,4 @@
-// Company name, one-sentence story, key facts and the data notice.
+// Company name, one-sentence story, key facts, key moments and the data notice.
 import { el } from './dom.js';
 import { money, profitText, dateText, listText, plural } from '../format.js';
 
@@ -38,5 +38,8 @@ export function renderHeader(story, madeUp) {
       accounts && fact(accounts.profit < 0 ? 'Latest result' : 'Latest profit',
         accounts.profit < 0 ? `Loss of ${money(accounts.profit)}` : money(accounts.profit), year),
       directorsFact(directors)),
+    story.moments.length > 1 && el('div', { class: 'moments' },
+      el('h2', {}, 'Key moments'),
+      el('ol', {}, story.moments.map(({ label, text }) => el('li', {}, el('strong', {}, label), el('span', {}, text))))),
     el('a', { class: story.counts.problems || story.counts.skipped ? 'notice' : 'notice good', href: '#problems' }, noticeText(story.counts)));
 }

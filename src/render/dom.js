@@ -52,4 +52,4 @@ export function longList(className, items, limit = 8) {
 
 /** Closed details that the reader can open. */
 export const more = (label, ...children) =>
-  el('details', {}, el('summary', {}, label), el('div', { class: 'details-body' }, ...children));
+  el('details', {}, el('summary', {}, ...[label].flat()), el('div', { class: 'details-body' }, ...children));

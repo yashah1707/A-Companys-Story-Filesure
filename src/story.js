@@ -5,6 +5,7 @@ import {
   yearText, yearOfDate, dateText, money, profitText, marginOf, marginText,
   salesChange, listText, plural,
 } from './format.js';
+import { keyMoments } from './moments.js';
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const names = (raw) => (Array.isArray(raw.directors) ? raw.directors.filter((name) => typeof name === 'string' && name.trim()) : []);
@@ -132,7 +133,7 @@ function toEvent(filing, cleaned) {
     corrected: Boolean(filing.corrected),
     warnings: cleaned.problems.filter((problem) => problem.short && problem.ids.includes(filing.id)).map((problem) => problem.short),
     notes: cleaned.notes.filter((note) => note.fy === filing.fy && sources.some((item) => item.id === note.id)).map((note) => note.short),
-    originals: sources.map((item) => item.raw),
+    originals: sources.flatMap((item) => [item, ...cleaned.duplicates.filter((copy) => copy.copyOf === item.position)]).map((item) => item.raw),
   };
 }
 
@@ -263,6 +264,7 @@ export function buildStory(cleaned) {
     company: cleaned.company,
     sentence: storySentence(cleaned),
     facts: keyFacts(cleaned),
+    moments: keyMoments(cleaned, new Set(findJumps(cleaned).flat())),
     chartSentence: chartSentence(cleaned),
     counts: { records: cleaned.recordCount, used: cleaned.filings.length, problems: cleaned.problems.length, skipped: cleaned.skipped.length },
     years,

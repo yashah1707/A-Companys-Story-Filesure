@@ -3,6 +3,7 @@
 // every filing keeps its untouched original in `raw`.
 //
 // A problem has: kind, group ("story" or "cleanup"), title, wrong, says, did, sure,
+// line (what was wrong and what we did, one short sentence each, always shown),
 // short (the warning shown beside the event), ids (filings) and fys (financial years).
 // A note also has a full `text` and, if it belongs to one year, a `short` version for the timeline.
 
@@ -72,6 +73,10 @@ export function readDates({ filings, today }) {
   if (clear.length) {
     problems.push({
       kind: 'date-format', group: 'cleanup', title: 'Date written in a different format',
+      line: {
+        wrong: clear.length === 1 ? `${clear[0].id} is dated ${clear[0].raw.filed}, unlike the other dates.` : `${clear.length} filings have dates like ${clear[0].raw.filed}, unlike the others.`,
+        did: clear.length === 1 ? `Read it as ${dateText(clear[0].filed)}.` : 'Read each one as the only real date it can be.',
+      },
       wrong: 'Most dates in this kind of file look like 2019-10-29. These do not.',
       says: clear.map((filing) => `${filing.id}: ${filing.raw.filed}`).join('; '),
       did: `Read as ${listText(unique(clear.map((filing) => dateText(filing.filed))))}.`,
@@ -81,6 +86,7 @@ export function readDates({ filings, today }) {
   for (const filing of kept.filter((item) => item.ambiguousDate)) {
     problems.push({
       kind: 'check-date', group: 'story', title: 'Please check: a date that can be read two ways',
+      line: { wrong: `${filing.id} is dated ${filing.raw.filed}, so the day and month could be swapped.`, did: `Read it with the day first, as ${dateText(filing.filed)}.` },
       wrong: 'The day and the month could be swapped.',
       says: `${filing.id} is dated ${filing.raw.filed}.`,
       did: `Read with the day first, as ${dateText(filing.filed)}.`,
@@ -135,13 +141,17 @@ function fingerprint(filing) {
 }
 
 export function removeDuplicates({ filings }) {
-  const seen = new Set();
+  const seen = new Map(); // each filing's text, and the position of the first copy
   const kept = [];
   const duplicates = [];
   for (const filing of filings) {
     const print = fingerprint(filing);
-    (seen.has(print) ? duplicates : kept).push(filing);
-    seen.add(print);
+    if (seen.has(print)) {
+      duplicates.push({ ...filing, copyOf: seen.get(print) });
+    } else {
+      seen.set(print, filing.position);
+      kept.push(filing);
+    }
   }
 
   const problems = [];
@@ -149,6 +159,10 @@ export function removeDuplicates({ filings }) {
     const ids = unique(duplicates.map((filing) => filing.id));
     problems.push({
       kind: 'duplicate', group: 'cleanup', title: 'Same filing listed more than once',
+      line: {
+        wrong: ids.length === 1 ? `${ids[0]} is in the file ${1 + duplicates.length} times.` : `${ids.length} filings are in the file more than once.`,
+        did: `Counted ${ids.length === 1 ? 'it' : 'each'} once. Every copy is kept with the original filings.`,
+      },
       wrong: 'Counting a copy as a second filing would be wrong.',
       says: ids.map((id) => `${id} appears ${1 + duplicates.filter((filing) => filing.id === id).length} times`).join('; '),
       did: 'Counted once. Apart from how the date is written, the copies are the same.',
@@ -159,6 +173,7 @@ export function removeDuplicates({ filings }) {
   for (const id of unique(named.filter((value, i) => named.indexOf(value) !== i))) {
     problems.push({
       kind: 'check-id', group: 'story', title: 'Please check: one ID used for different filings',
+      line: { wrong: `${id} is used for filings with different contents.`, did: 'Kept them all, because we cannot tell which is right.' },
       wrong: 'Each filing should have its own ID.',
       says: `${id} is used ${named.filter((value) => value === id).length} times, and the contents are not the same.`,
       did: 'Kept them all, because we cannot tell which is right.',
@@ -186,6 +201,7 @@ export function convertUnits({ filings, duplicates }) {
   if (new Set(accounts.map((filing) => unitSize(filing.raw.unit))).size > 1) {
     problems.push({
       kind: 'mixed-units', group: 'cleanup', title: 'Amounts written in different units',
+      line: { wrong: `The accounts are in ${listText(Object.keys(groups))}, so the years cannot be compared.`, did: 'Converted every amount to rupees before comparing.' },
       wrong: 'The years cannot be compared until every amount is in the same unit. One lakh is 1,00,000 and one crore is 100 lakh.',
       says: Object.entries(groups).map(([unit, list]) => `${unit}: ${plural(list.length, 'set')} of accounts`).join('; '),
       did: 'Converted every amount to rupees before comparing.',
@@ -218,6 +234,10 @@ export function chooseAccounts({ filings }) {
     problems.push({
       kind: 'revised-accounts', group: 'story',
       title: `${marked.length ? '' : 'Please check: '}${sets.length === 2 ? 'Two' : sets.length} sets of accounts for ${year}`,
+      line: {
+        wrong: `Each year should have one set of accounts, but ${year} has ${sets.length}.`,
+        did: marked.length ? `Used ${chosen.id}, marked “${chosen.raw.note}”, and still show the earlier figures.` : `Used ${chosen.id}, the latest filed, because none is marked as revised.`,
+      },
       wrong: `There should be one set of accounts to rely on for each year. This file has ${sets.length} for ${year}.`,
       says: `${sets.map((filing) => `${filing.id}: ${asWritten(filing)}`).join('; ')}.`,
       did: marked.length
@@ -268,6 +288,10 @@ function unitProblem(before, account, after, fixed, unit) {
   const steady = Math.abs(margins[1] - margins[0]) < 5 && Math.abs(margins[1] - margins[2]) < 5;
   return {
     kind: 'unit-label', group: 'story', title: `The unit for ${year} looks wrong`,
+    line: {
+      wrong: `The filing says ${account.raw.revenue} ${account.raw.unit}, which is far too ${account.revenue < before.revenue ? 'small' : 'big'} next to the years around it.`,
+      did: `Read it as ${account.raw.revenue} ${unit}, which fits those years. This is very likely right.`,
+    },
     wrong: `As filed, ${path(account)}. In ${unit}, ${path(fixed)}.${steady
       ? ` The profit margin of ${marginText(margins[1])} is close to the years around it (${marginText(margins[0])} and ${marginText(margins[2])}), so the numbers look right and only the unit looks wrong.` : ''}`,
     says: `${account.id} says ${asWritten(account)}.`,
@@ -283,6 +307,7 @@ function jumpProblem(before, after) {
   const says = (account) => `${account.id} (${yearText(account.fy)}) says revenue of ${account.raw.revenue} ${account.raw.unit}, which is ${money(account.asFiled.revenue)}`;
   return {
     kind: 'check-unit', group: 'story', title: `Please check the units for ${from} and ${to}`,
+    line: { wrong: `Revenue in one of these years is at least ${FAR} times the other, so a unit may be wrong.`, did: 'Corrected nothing, because the file does not show which year is wrong.' },
     wrong: `Revenue in one of these years is at least ${FAR} times the other. One of the units may be wrong, or sales may really have changed that much.`,
     says: `${says(before)}. ${says(after)}.`,
     did: 'Did not guess. Nothing in the file shows clearly which year is wrong, so we corrected no units and do not call this a rise or fall in sales.',
@@ -364,6 +389,7 @@ export function findMissingAccounts(state) {
   const years = listText(missing.map(yearText));
   const problems = missing.length ? [{
     kind: 'missing-accounts', group: 'story', title: `No accounts for ${missing.length > 3 ? plural(missing.length, 'year') : years}`,
+    line: { wrong: 'We cannot tell what the company sold or earned without them.', did: 'Left a gap. We did not estimate or use zero.' },
     wrong: `Accounts are filed every year. We cannot say how much the company sold or earned without them.`,
     says: `There are no accounts in this file for ${years}.`,
     did: 'Left a gap. We did not estimate or use zero.',
@@ -378,6 +404,10 @@ export function findMissingReturns(state) {
   const years = listText(missing.map(yearText));
   const problems = missing.length ? [{
     kind: 'missing-returns', group: 'story', title: `Annual returns missing for ${plural(missing.length, 'year')}`,
+    line: {
+      wrong: missing.length > 6 ? 'These forms list who owns and runs the company.' : `There is no annual return in this file for ${years}.`,
+      did: 'Listed the years. The file does not show whether the forms were filed.',
+    },
     wrong: 'An annual return is a yearly form that lists who owns and runs the company. Without it, we do not know the number of shareholders that year.',
     says: `There is no annual return in this file for ${years}.`,
     did: 'Listed the years. They are not in this file, which does not tell us whether they were filed.',
@@ -424,6 +454,7 @@ export function checkLoans({ filings }) {
     if (!loan) {
       problems.push({
         kind: 'loan-order', group: 'story', title: `Repayment to ${lender} with no matching loan`,
+        line: { wrong: `No loan in this file matches this repayment of ${amount}.`, did: 'Showed it with a warning. This file cannot settle it.' },
         wrong: 'A loan should be registered before it is repaid. No loan with this lender and amount is left to match it.',
         says: `${repayment.id} records ${amount} repaid to ${lender}, filed on ${dateText(repayment.filed)}.`,
         did: 'Showed it with a warning. The loan may be from before this file starts, or under other details.',
@@ -435,6 +466,7 @@ export function checkLoans({ filings }) {
     earlyRepayments.push({ loan, repayment });
     problems.push({
       kind: 'loan-order', group: 'story', title: `Loan from ${lender} repaid before it was registered`,
+      line: { wrong: `The repayment was filed on ${dateText(repayment.filed)}, but the loan on ${dateText(loan.filed)}.`, did: 'Changed nothing and added a warning. This file cannot settle it.' },
       wrong: 'The repayment is dated before the loan was registered, which is the wrong way round. Either a date is wrong, or the repayment belongs to an earlier loan that is not in this file.',
       says: `${repayment.id} records ${amount} repaid to ${lender}, filed on ${dateText(repayment.filed)}. ${
         loan.id} registers a loan of the same amount from the same lender, filed on ${dateText(loan.filed)}.`,

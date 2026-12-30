@@ -61,6 +61,12 @@ h1 { margin-top: 0.25rem; font-size: clamp(1.625rem, 1.1rem + 2.6vw, 2.75rem); f
 .fact dd > span { display: block; margin-top: 0.125rem; font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
 .notice { display: block; margin-top: 1.25rem; padding: 0.75rem 1rem; border-radius: 0.5rem; background: var(--warning); color: var(--warning-ink); font-weight: 550; }
 
+.moments { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.moments h2 { font-size: 1.125rem; }
+.moments ol { display: grid; gap: 0.5rem; margin-top: 0.625rem; }
+.moments li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.9375rem; line-height: 1.4; }
+.moments li > strong { font-weight: 650; color: var(--purple-dark); }
+
 .notice.good { background: var(--good); color: var(--good-ink); }
 
 /* Chart. Cardboard browns are used here and nowhere else. */
@@ -123,7 +129,7 @@ th small { display: block; max-width: 9rem; font-size: 0.8125rem; line-height: 1
 
 /* Timeline */
 .timeline { margin-top: 1.75rem; }
-.year { position: relative; padding: 0 0 2.25rem 1.5rem; }
+.year { position: relative; padding: 0 0 1.5rem 1.5rem; }
 .year::before { content: ""; position: absolute; left: 0.3125rem; top: 0.6rem; bottom: -0.6rem; border-left: 2px solid #cdb4d4; }
 .year.missing::before { border-left-style: dashed; }
 .year:last-child::before { display: none; }
@@ -152,10 +158,8 @@ summary:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 /* Problems */
 #problems h3 { margin-top: 2rem; }
 .problems, .cleanups { margin-top: 0.75rem; border-top: 1px solid var(--border); }
-.problem { padding: 1.125rem 0 0.375rem; border-bottom: 1px solid var(--border); }
-.problem > p { margin-top: 0.375rem; max-width: 42rem; }
-.sure { font-size: 0.9375rem; font-weight: 600; }
-.sure span { font-weight: 400; color: var(--muted); }
+.problem { padding: 0.875rem 0 0; border-bottom: 1px solid var(--border); }
+.problem > p { margin-top: 0.25rem; max-width: 42rem; }
 .pairs { display: grid; gap: 0.75rem; max-width: 42rem; }
 .pairs dt { font-size: 0.875rem; }
 .cleanups li { border-bottom: 1px solid var(--border); }
@@ -170,19 +174,37 @@ button, .button { display: inline-block; min-height: 44px; padding: 0.625rem 1.1
 .quiet { border: 1px solid #c9ced6; background: var(--card); color: var(--purple-dark); }
 input:focus-visible + .button { outline: 3px solid var(--purple-dark); outline-offset: 2px; }
 
+/* Only seen when JavaScript is off */
+.plain h1 { margin-top: 1.25rem; }
+.plain h2 { margin-top: 1.75rem; }
+.plain ul, .plain ol { padding-left: 1.5rem; }
+.plain ul { list-style: disc; }
+.plain ol { list-style: decimal; }
+.plain li { margin-top: 0.5rem; }
+
 footer { margin-top: 4rem; padding-block: 1.5rem 2.5rem; border-top: 1px solid var(--border); font-size: 0.9375rem; color: var(--muted); }
 footer p + p { margin-top: 0.5rem; }
 .links { display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
 .links a { padding-block: 0.7rem; }
 
 @media (min-width: 48rem) {
-  .intro { padding-top: 2.5rem; }
-  .facts { grid-template-columns: 1fr 1fr 1.5fr; gap: 2rem; margin-top: 2rem; padding-top: 1.5rem; }
+  .intro { padding-top: 1.25rem; }
+  .facts { grid-template-columns: 1fr 1fr 1.5fr; gap: 1.5rem; margin-top: 0.875rem; padding-top: 0.875rem; }
   .fact.people { grid-column: auto; }
   .fact strong { font-size: 1.875rem; }
   .fact.people strong { font-size: 1.25rem; line-height: 1.4; padding-top: 0.25rem; }
-  .notice { margin-top: 2rem; }
+  .sentence { max-width: none; font-size: 1.25rem; margin-top: 0.5rem; }
+  .moments { margin-top: 0.875rem; padding-top: 0.875rem; }
+  .moments ol { grid-template-columns: repeat(2, 1fr); gap: 0.625rem 1.5rem; margin-top: 0.5rem; }
+  .notice { margin-top: 0.875rem; padding-block: 0.5rem; }
   section { padding-top: 5rem; }
+  #money { padding-top: 1.75rem; }
+  #money > .lead { max-width: none; }
+  .chart { display: grid; grid-template-columns: auto 1fr; column-gap: 1.5rem; margin-top: 0.875rem; }
+  .chart > * { grid-column: 1 / -1; min-width: 0; }
+  .chart > .switch { grid-column: 1; }
+  .chart > .legend { grid-area: 1 / 2; margin: 0; }
+  .chart > .scroller { margin-top: 0.625rem; }
   h2 { font-size: 2rem; }
   th, td { padding-inline: 1rem; }
   th small { max-width: none; }
@@ -192,4 +214,15 @@ footer p + p { margin-top: 0.5rem; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+}
+
+/* Laptops: use the width, so more of the chart is on the first screen */
+@media (min-width: 64rem) {
+  .wrap { width: min(100% - 4rem, 72rem); }
+  .intro { padding-top: 0.75rem; }
+  h1 { font-size: 2.375rem; }
+  .moments ol { grid-template-columns: repeat(3, 1fr); }
+  #money { padding-top: 1.25rem; }
+  .chart { grid-template-columns: auto auto 1fr; }
+  .chart > .switch + .about { grid-area: 1 / 3; margin: 0; align-self: center; }
 }

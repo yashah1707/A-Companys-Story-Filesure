@@ -5,27 +5,26 @@ import { plural } from '../format.js';
 
 const pairs = (list) => el('dl', { class: 'pairs' }, list.map(([name, text]) => el('div', {}, el('dt', {}, name), el('dd', {}, text))));
 
-const bigProblem = (problem) => el('li', { class: 'problem' },
-  el('h4', {}, problem.title),
-  el('p', {}, problem.did),
-  el('p', { class: 'sure' }, el('span', {}, 'How sure we are: '), problem.sure),
-  more('What was wrong, and what the filing says', pairs([['What was wrong', problem.wrong], ['What the filing says', problem.says]])));
-
-const smallProblem = (problem) => el('li', {},
-  more(problem.title, pairs([['What was wrong', problem.wrong], ['What the filing says', problem.says],
+/** What was wrong and what we did are always shown. The evidence is one tap away. */
+const renderProblem = (problem, number) => el('li', { class: 'problem' },
+  el('h4', {}, `${number}. ${problem.title}`),
+  el('p', {}, problem.line.wrong),
+  el('p', {}, el('strong', {}, 'What we did: '), problem.line.did),
+  more(['See the evidence', el('span', { class: 'visually-hidden' }, ` for problem ${number}`)], pairs([
+    ['What was wrong', problem.wrong], ['What the filing says', problem.says],
     ['What we did', problem.did], ['How sure we are', problem.sure]])));
 
-const group = (title, problems, className, render) => problems.length > 0 && [
-  el('h3', {}, title), longList(className, problems.map(render))];
-
 export function renderProblems({ problems, notes, skipped, counts }) {
-  const inGroup = (name) => problems.filter((problem) => problem.group === name);
+  const group = (title, name) => {
+    const items = problems.flatMap((problem, i) => (problem.group === name ? [renderProblem(problem, i + 1)] : []));
+    return items.length > 0 && [el('h3', {}, title), longList('problems', items)];
+  };
   return section('problems', 'Problems we found',
     el('p', { class: 'lead' }, problems.length
       ? `We checked ${plural(counts.records, 'record')} and found ${plural(problems.length, 'problem')}. The original values are always kept.`
       : `We checked ${plural(counts.records, 'record')} and found no problems.`),
-    group('Affects the story', inGroup('story'), 'problems', bigProblem),
-    group('Small clean-ups', inGroup('cleanup'), 'cleanups', smallProblem),
+    group('Affects the story', 'story'),
+    group('Small clean-ups', 'cleanup'),
     skipped.length > 0 && [
       el('h3', {}, 'Records we could not use'),
       el('p', {}, `We left out ${plural(skipped.length, 'record')}${skipped.length < counts.records ? ' and built the story from the rest' : ''}. To include ${skipped.length === 1 ? 'it' : 'them'}, correct the file and choose it again.`),

@@ -9,6 +9,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <noscript><style>#loading { display: none; }</style></noscript>
   <script>
     // If a script does not arrive or cannot run, say so instead of showing "Reading the filings" for ever.
     // This is written into the page, in simple code, so it works when the other files do not.
@@ -37,8 +38,33 @@
   <main id="story" tabindex="-1">
     <p id="loading">Reading the filings…</p>
     <noscript>
-      <h1>This page needs JavaScript</h1>
-      <p>It reads a company’s filings and builds the story in your browser. Please turn JavaScript on and reload the page. You can also <a href="data/filings.json">open the original filings</a>.</p>
+      <div class="wrap plain">
+        <p class="notice">This is the short version, because JavaScript is off. Turn it on and reload the page to see the chart and every filing. You can also <a href="data/filings.json">open the original filings</a>.</p>
+        <!-- plain text: start -->
+        <h1>Tarangini Packaging Private Limited</h1>
+        <p>Sales grew from ₹96.4 lakh in its first full year (2017-18) to ₹11.25 crore in 2024-25, with a loss in 2019-20.</p>
+        <h2>Key moments</h2>
+        <ul>
+          <li><strong>2016-17</strong>: The company started. Made a loss of ₹3.1 lakh.</li>
+          <li><strong>2018-19</strong>: Raised ₹45 lakh by issuing new shares.</li>
+          <li><strong>2019-20</strong>: Registered a loan of ₹1.2 crore. Made a loss of ₹22.6 lakh.</li>
+          <li><strong>2020-21</strong>: No accounts in this file. Arvind Rao left and Farah Khan joined as directors.</li>
+          <li><strong>2021-22</strong>: Back in profit, at ₹29.8 lakh.</li>
+          <li><strong>2024-25</strong>: Highest sales and profit in this file: ₹11.25 crore and ₹1.02 crore.</li>
+        </ul>
+        <h2>8 problems we found</h2>
+        <ol>
+          <li><strong>The unit for 2023-24 looks wrong.</strong> The filing says 8.91 lakhs, which is far too small next to the years around it. What we did: Read it as 8.91 crores, which fits those years. This is very likely right.</li>
+          <li><strong>No accounts for 2020-21.</strong> We cannot tell what the company sold or earned without them. What we did: Left a gap. We did not estimate or use zero.</li>
+          <li><strong>Loan from Sample Bank repaid before it was registered.</strong> The repayment was filed on 30 June 2019, but the loan on 20 January 2020. What we did: Changed nothing and added a warning. This file cannot settle it.</li>
+          <li><strong>Two sets of accounts for 2021-22.</strong> Each year should have one set of accounts, but 2021-22 has 2. What we did: Used S1171, marked “Revised”, and still show the earlier figures.</li>
+          <li><strong>Annual returns missing for 5 years.</strong> There is no annual return in this file for 2018-19, 2019-20, 2020-21, 2021-22 and 2023-24. What we did: Listed the years. The file does not show whether the forms were filed.</li>
+          <li><strong>Date written in a different format.</strong> S1081 is dated 29/10/2019, unlike the other dates. What we did: Read it as 29 October 2019.</li>
+          <li><strong>Same filing listed more than once.</strong> S1081 is in the file 2 times. What we did: Counted it once. Every copy is kept with the original filings.</li>
+          <li><strong>Amounts written in different units.</strong> The accounts are in rupees, lakhs and crores, so the years cannot be compared. What we did: Converted every amount to rupees before comparing.</li>
+        </ol>
+        <!-- plain text: end -->
+      </div>
     </noscript>
   </main>
   <footer class="wrap">

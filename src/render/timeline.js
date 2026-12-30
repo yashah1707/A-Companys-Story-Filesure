@@ -48,18 +48,26 @@ const renderEvent = (event) => el('li', { class: 'event' },
   el('div', {},
     el('p', {}, event.text, event.corrected && el('span', { class: 'mark' }, 'Corrected')),
     el('p', { class: 'filed' }, event.filedText),
-    event.warnings.map(flag), event.notes.map(aside)));
+    event.type !== 'accounts' && event.warnings.map(flag), // for accounts, shown under the year instead
+    event.notes.map(aside)));
 
+/** Closed: the headline, every event except the accounts, and the warnings. Everything else opens. */
 function renderYear(year) {
+  const accounts = year.events.filter((event) => event.type === 'accounts');
+  const others = year.events.filter((event) => event.type !== 'accounts');
   const originals = year.events.flatMap((event) => event.originals);
+  const filings = originals.length === 1 ? 'original filing' : plural(originals.length, 'original filing');
+  let label = 'See the notes for this year';
+  if (originals.length) label = accounts.length ? `See the accounts and ${filings}` : `See the ${filings}`;
   return el('li', { class: `year ${year.status}` },
     el('p', { class: 'year-label' }, year.label),
     el('div', { class: 'year-body' },
       el('h3', {}, el('span', { class: 'visually-hidden' }, `${year.label}: `), year.headline),
-      year.events.length > 0 && longList('events', year.events.map(renderEvent)),
-      year.warnings.map(flag), year.notes.map(aside),
-      originals.length > 0 && more(originals.length === 1 ? 'See the original filing' : `See the ${plural(originals.length, 'original filing')}`,
-        originals.map(originalFiling))));
+      others.length > 0 && longList('events', others.map(renderEvent)),
+      [...accounts.flatMap((event) => event.warnings), ...year.warnings].map(flag),
+      (originals.length > 0 || year.notes.length > 0) && more(label,
+        accounts.length > 0 && el('ul', { class: 'events' }, accounts.map(renderEvent)),
+        year.notes.map(aside), originals.map(originalFiling))));
 }
 
 export const renderTimeline = (story) => story.years.length > 0 && section('timeline', 'Year by year',

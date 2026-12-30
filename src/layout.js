@@ -79,7 +79,7 @@ export function chartLayout(story, view, space) {
   const start = Math.max(0, (space - column * count) / 2); // a few years sit in the middle
   const narrow = column < 64;   // too narrow for a word like "Corrected" to fit across
   const oneLine = column >= 84; // wide enough for "₹11.25 crore" on one line
-  const plot = space < 600 ? 230 : 290;
+  const plot = space < 600 ? 230 : 240;
   const profitPlot = space < 600 ? 100 : 120;
 
   const place = (which) => {

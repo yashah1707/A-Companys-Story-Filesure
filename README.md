@@ -1,6 +1,6 @@
 # A company's story
 
-A page that turns one made-up company's official filings into a story a business owner can read in about a minute. It shows what happened each year, how revenue and profit changed, and which problems are in the data.
+A page that turns one made-up company's official filings into a story a business owner can read in about a minute. It starts with six key moments, then shows what happened each year, how revenue and profit changed, and which problems are in the data.
 
 **Live page:** https://yashah1707.github.io/A-Companys-Story-Filesure/
 
@@ -22,6 +22,12 @@ To run the tests (we used Node.js 24, and there are no packages to install):
 npm test
 ```
 
+Without JavaScript, the page shows the headline, key moments and problems as plain text. That text is stored in `index.html`. After changing a rule or a sentence, update it with the command below. A test fails if it does not match what the code produces.
+
+```
+npm run plain-text
+```
+
 ## How the data flows
 
 ```
@@ -32,8 +38,8 @@ filings.json → check → clean → build the story → show the page
 |---|---|---|
 | Check | `src/validate.js` | Is the file usable? Is each record usable? |
 | Clean | `src/clean.js`, `src/rules.js` | Runs one small rule at a time, in a fixed order. Each rule returns its changes and an explanation of them. |
-| Build the story | `src/story.js` | Writes every sentence from the cleaned data. |
-| Show | `src/main.js`, `src/layout.js`, `src/render/` | Draws the header, chart, timeline and problems. |
+| Build the story | `src/story.js`, `src/moments.js` | Writes every sentence from the cleaned data, and picks up to 6 key moments. |
+| Show | `src/main.js`, `src/layout.js`, `src/render/` | Draws the header, key moments, chart, timeline and problems. |
 
 The order matters. For example, the two copies of S1081 only match after their dates are read the same way.
 
@@ -54,7 +60,7 @@ The order matters. For example, the two copies of S1081 only match after their d
 **Small clean-ups**
 
 6. **A date in a different format.** One copy of S1081 says 29/10/2019. We read it as 29 October 2019. *Certain.*
-7. **The same filing appears twice.** S1081 is in the file two times. We counted it once. *Certain.*
+7. **The same filing appears twice.** S1081 is in the file two times. We counted it once, and show both copies in the original filings. *Certain.*
 8. **Amounts are in different units:** rupees, lakhs and crores. We converted them all to rupees before comparing. *Certain.*
 
 The page also lists smaller points that are not counted as problems. For example, the 2019-20 accounts were filed later than usual, but that year's deadline was extended.
@@ -62,6 +68,8 @@ The page also lists smaller points that are not counted as problems. For example
 ## What we decided, and what we decided against
 
 - **Flat stacks of boxes, not cartons on a conveyor belt.** The boxes are easy to count, and the flat shape shows the true heights, which matters to a CA. In the other design, an empty carton could be confused with the missing year.
+- **Key moments are chosen by fixed rules.** The start and the latest accounts always come first. Then come losses, money raised, loans, a return to profit, missing accounts and director changes. The order of importance is our choice.
+- **Short first, detail behind a click.** Each problem shows one line on what was wrong and one on what we did. Each year shows its headline, events and warnings. The accounts, the evidence and the original filings open below.
 - **A gap, not an estimate, for the missing year.** We do not invent data.
 - **"Please check", not a guess, when a wrong unit is unclear.** We first corrected each year on its own. Testing showed that this could change a correct year between two wrong ones. Now units are corrected only if no 10-times jump is left anywhere in the file. Otherwise nothing is corrected, and each jump is shown with both years.
 - **A switch to "As filed".** Readers can see the filed figures and what our corrections changed.
