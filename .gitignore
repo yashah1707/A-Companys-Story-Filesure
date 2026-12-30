@@ -1,0 +1,4 @@
+# Original brief screenshots stay private
+brief/
+# The downloaded copy; the page uses data/filings.json
+/filings.json

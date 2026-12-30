@@ -1,0 +1,2 @@
+# Keep the data byte for byte as downloaded
+data/filings.json -text
