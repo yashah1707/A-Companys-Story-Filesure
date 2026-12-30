@@ -267,7 +267,7 @@ function unitProblem(before, account, after, fixed, unit) {
     says: `${account.id} says ${asWritten(account)}.`,
     did: `Treated the amounts as ${unit}: revenue of ${money(fixed.revenue)} and a ${profitText(fixed.profit)}. Marked “Corrected” wherever they appear.`,
     sure: 'Very likely',
-    short: `Corrected. The filing says ${account.raw.revenue} ${account.raw.unit}, but ${unit} fits the years around it.`,
+    short: `The filing says ${account.raw.revenue} ${account.raw.unit}, but ${unit} fits the years around it, so we corrected the unit.`,
     ids: [account.id], fys: [account.fy],
   };
 }

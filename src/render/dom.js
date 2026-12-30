@@ -25,17 +25,19 @@ export function el(tag, attributes = {}, ...children) {
   return element;
 }
 
-/** A small drawing. shapes is a list of [tag, attributes]. Hidden from screen readers: text beside it says the same. */
-export function icon(shapes, className) {
-  const make = (tag, attributes) => {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));
-    return node;
-  };
-  const svg = make('svg', { viewBox: '0 0 24 24', class: className, 'aria-hidden': 'true' });
-  svg.append(...shapes.map(([tag, attributes]) => make(tag, attributes)));
-  return svg;
+/** The same idea for drawings: svg('rect', { x: 0 }). */
+export function svg(tag, attributes = {}, ...children) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value !== null && value !== undefined && value !== false) node.setAttribute(name, value);
+  }
+  node.append(...children.flat().filter(Boolean));
+  return node;
 }
+
+/** A small line drawing. Hidden from screen readers, because the text beside it says the same. */
+export const icon = (path, className) =>
+  svg('svg', { viewBox: '0 0 24 24', class: `icon ${className}`, 'aria-hidden': 'true' }, svg('path', { d: path }));
 
 /** A section with a heading that screen readers can jump to. */
 export const section = (id, title, ...children) =>

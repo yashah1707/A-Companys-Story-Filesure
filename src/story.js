@@ -206,7 +206,7 @@ function accountsView(account, cleaned) {
     revenue: account.revenue,
     profit: account.profit,
     margin,
-    marginText: margin === null ? 'not possible without sales' : marginText(margin),
+    marginText: margin === null ? 'no sales' : marginText(margin),
     corrected: Boolean(account.corrected),
     sets: account.replaced.length + 1,
     partYear: isOddYear(cleaned, account.fy) && cleaned.firstYearLength === 'part',
